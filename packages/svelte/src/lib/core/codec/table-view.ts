@@ -107,9 +107,6 @@ export interface TableChromeStrings {
 	tableAlignRight: string;
 	/** The held first row's toggle, pressed while the row draws as the header. */
 	tableHeaderToggle: string;
-	/** The `+` beside a held line's bin: an empty line after the held one. */
-	tableAddRowBelow: string;
-	tableAddColumnAfter: string;
 	/** The bin a held line's cluster ends with, and what it says where the line is all there is. */
 	tableDeleteRow: string;
 	tableDeleteColumn: string;
@@ -139,8 +136,6 @@ export const DEFAULT_TABLE_STRINGS: TableChromeStrings = {
 	tableAlignCenter: 'Align center',
 	tableAlignRight: 'Align right',
 	tableHeaderToggle: 'Header row',
-	tableAddRowBelow: 'Add row below',
-	tableAddColumnAfter: 'Add column after',
 	tableDeleteRow: 'Delete row',
 	tableDeleteColumn: 'Delete column',
 	tableDelete: 'Delete table',
@@ -1071,7 +1066,7 @@ class TableIslandView implements NodeView {
 
 	/**
 	 * The held row's cluster, or the whole table's where every row is held, under its first cell: the
-	 * header toggle on the first row alone, the `+` for a row below, then the bin. A table of one column answers to the
+	 * header toggle on the first row alone, then the bin. A table of one column answers to the
 	 * column's.
 	 */
 	private paintRowCluster(): void {
@@ -1087,11 +1082,10 @@ class TableIslandView implements NodeView {
 			this.cells.find((m) => covers(m, held.r1, 0));
 		cluster.hidden = !host;
 		if (!host) return cluster.remove();
-		const [header, plus, bin] = cluster.children as unknown as HTMLElement[];
-		header!.hidden = row !== 0;
-		plus!.hidden = all;
+		const [header, bin] = cluster.children as unknown as [HTMLElement, HTMLElement];
+		header.hidden = row !== 0;
 		const s = this.deps.strings();
-		nameButton(bin!, all ? s.tableDelete : s.tableDeleteRow);
+		nameButton(bin, all ? s.tableDelete : s.tableDeleteRow);
 		if (cluster.parentElement !== host.box) host.box.appendChild(cluster);
 	}
 
@@ -1776,7 +1770,7 @@ class TableIslandView implements NodeView {
 	}
 
 	/**
-	 * A column's cluster: a toggle per alignment, pressed on the one the column holds, a `+` for a column after it, then a bin. Up
+	 * A column's cluster: a toggle per alignment, pressed on the one the column holds, then a bin. Up
 	 * only while this column is the named line ({@link TableIslandView.paintSelection}), absent
 	 * rather than transparent, since it floats over the first row and would take that cell's
 	 * presses. Out of the tab order; Shift+Left, Shift+Right and Backspace are its keyboard twins
@@ -1804,27 +1798,9 @@ class TableIslandView implements NodeView {
 			btn.appendChild(svg(ALIGN_GLYPH[align], 2));
 			cluster.appendChild(btn);
 		}
-		cluster.append(
-			this.plus('column', s.tableAddColumnAfter),
-			this.bin(columnCount(this.props()) > 1 ? s.tableDeleteColumn : s.tableDelete)
-		);
+		cluster.append(this.bin(columnCount(this.props()) > 1 ? s.tableDeleteColumn : s.tableDelete));
 		this.clusters[c] = cluster;
 		return cluster;
-	}
-
-	/** Add an empty line after the held one, and stand the caret in it. */
-	private plus(axis: Axis, label: string): HTMLButtonElement {
-		const btn = chromeButton('qm-table-align-option qm-table-plus', label, () => {
-			const held = this.selected;
-			if (!held) return;
-			const props = this.props();
-			this.selected = undefined;
-			if (axis === 'row') this.write(insertRow(props, held.r1), { r: held.r1 + 1, c: 0 });
-			else this.write(insertColumn(props, held.c1), { r: 0, c: held.c1 + 1 });
-		});
-		btn.tabIndex = -1;
-		btn.appendChild(svg(PLUS_GLYPH, 2));
-		return btn;
 	}
 
 	/** Delete what is held, as Backspace does. */
@@ -1840,7 +1816,7 @@ class TableIslandView implements NodeView {
 	/**
 	 * The row cluster, one for the grid, hung by {@link TableIslandView.paintRowCluster}: the header
 	 * toggle, a press of which draws the first row as the header or as a body row, writing `head` as
-	 * one `set`, the row staying held; the `+`; and the bin.
+	 * one `set`, the row staying held; and the bin.
 	 */
 	private lineCluster(header: boolean, s: TableChromeStrings): HTMLElement {
 		const cluster = el('div', 'qm-table-align');
@@ -1855,7 +1831,7 @@ class TableIslandView implements NodeView {
 		btn.tabIndex = -1;
 		btn.setAttribute('aria-pressed', String(header));
 		btn.appendChild(svg(HEADER_GLYPH, 2));
-		cluster.append(btn, this.plus('row', s.tableAddRowBelow), this.bin(s.tableDeleteRow));
+		cluster.append(btn, this.bin(s.tableDeleteRow));
 		return cluster;
 	}
 

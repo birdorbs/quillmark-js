@@ -1309,11 +1309,8 @@ li.ProseMirror-selectednode::after {
 .qm-table-align-option[hidden] {
 	display: none;
 }
-:is(.qm-table-plus, .qm-table-bin) {
+.qm-table-bin {
 	color: var(--_qm-ink-label);
-}
-.qm-table-plus:hover {
-	color: var(--_qm-ink);
 }
 .qm-table-bin:hover {
 	color: var(--_qm-danger);
