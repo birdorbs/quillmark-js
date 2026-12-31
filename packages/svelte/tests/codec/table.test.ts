@@ -745,18 +745,45 @@ function toggle(field: FieldController, c: number, align: string): HTMLButtonEle
 	return cluster(field, c).querySelector<HTMLButtonElement>(`[data-align='${align}']`)!;
 }
 
+describe('a held line ends its cluster with a bin', () => {
+	/** The bin of the one cluster that is up. */
+	const bin = (field: FieldController) =>
+		field.el.querySelector<HTMLElement>('.qm-table-align:not([hidden]) > .qm-table-bin')!;
+
+	it('deletes the line, and the table once the line is all of it', () => {
+		const { field } = tableLeaf(LETTERED);
+		expect(bin(field)).toBeNull();
+		grips(field, 'row')[1]!.click();
+		bin(field).click();
+		expect(grid(leafProps(field))).toEqual([
+			['h1', 'h2'],
+			['b1', 'b2']
+		]);
+		grips(field, 'column')[1]!.click();
+		const line = bin(field).getAttribute('aria-label');
+		bin(field).click();
+		expect(grid(leafProps(field))).toEqual([['h1'], ['b1']]);
+		grips(field, 'column')[0]!.click();
+		expect(bin(field).getAttribute('aria-label')).not.toBe(line);
+		bin(field).click();
+		expect(field.el.querySelector('table')).toBeNull();
+		field.destroy();
+	});
+});
+
 describe('the first row is the header or a body row', () => {
 	const toggle = (field: FieldController) =>
-		field.el.querySelector<HTMLElement>('.qm-table-align[data-header]')!;
+		field.el.querySelector<HTMLElement>(
+			'.qm-table-align[data-row] button:not([hidden])[aria-pressed]'
+		);
 
 	it('the held first row raises the toggle, and a press draws it as a body row', () => {
 		const { field } = tableLeaf(LETTERED);
-		expect(toggle(field).hidden).toBe(true);
+		expect(toggle(field)).toBeNull();
 		grips(field, 'row')[1]!.click();
-		expect(toggle(field).hidden).toBe(true);
+		expect(toggle(field)).toBeNull();
 		grips(field, 'row')[0]!.click();
-		expect(toggle(field).hidden).toBe(false);
-		const press = toggle(field).querySelector('button')!;
+		const press = toggle(field)!;
 		expect(press.getAttribute('aria-pressed')).toBe('true');
 		press.click();
 
@@ -772,7 +799,7 @@ describe('the first row is the header or a body row', () => {
 		]);
 		// The row stays held, and the toggle reads released.
 		expect(washed(field)).toEqual(['0,0', '0,1']);
-		expect(toggle(field).querySelector('button')!.getAttribute('aria-pressed')).toBe('false');
+		expect(toggle(field)!.getAttribute('aria-pressed')).toBe('false');
 
 		undo(outerView(field).state, outerView(field).dispatch);
 		expect(leafProps(field).head).toBeUndefined();
