@@ -330,7 +330,7 @@ export interface VisualStrings
 	tipsLabel: string;
 	tipsPrevious: string;
 	tipsNext: string;
-	/** The last tip's forward control, which takes the card away for good. */
+	/** Takes the card away for good. */
 	tipsDismiss: string;
 	/** What the counter's `2 / 3` is heard as. Parametric, so word order stays the
 	 *  translator's. */
