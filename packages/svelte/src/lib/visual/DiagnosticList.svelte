@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import type { Diagnostic } from '@quillmark/wasm';
+	import { afterPress } from '../core/press.js';
 	import { diagnosticText, wording } from './strings.js';
 
 	// The consumer's formatter, ambient from the editor root. The fallback to
@@ -36,6 +37,15 @@
 	const listId = $props.id();
 
 	const refused = $derived(!!diagnostics?.some((d) => d.severity === 'error'));
+
+	/** The list came in under a press. It marks its control at once and takes its line once the
+	 *  press has clicked, since the line would move what is pressed. */
+	let waiting = $state(false);
+	function arrive(): (() => void) | undefined {
+		const off = afterPress(() => (waiting = false));
+		waiting = !!off;
+		return off;
+	}
 
 	/** Under a field's or a property's own control, the list is read after the description the
 	 *  control already carries. For as long as an error stands in it, it also marks the control
@@ -70,7 +80,7 @@
 {#if diagnostics && diagnostics.length}
 	<!-- Not a live region: the list arrives with its text in it, so the editor's standing
 	     region says it. -->
-	<div class="qm-diag-list" id={listId} {@attach describe}>
+	<div class={['qm-diag-list', { waiting }]} id={listId} {@attach arrive} {@attach describe}>
 		{#each diagnostics as d, i (i)}
 			<span class={['qm-diag-line', { error: d.severity === 'error' }]}>{said(d, i)}</span>
 		{/each}
@@ -82,6 +92,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space-half);
+	}
+	.qm-diag-list.waiting {
+		display: none;
 	}
 	.qm-diag-line {
 		font-size: var(--_qm-text-label);

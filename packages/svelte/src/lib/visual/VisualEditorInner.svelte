@@ -53,6 +53,7 @@
 	import { spacePx } from '../core/rungs.js';
 	import { tooltips } from '../core/tooltip.js';
 	import { byPointer, focusModality } from '../core/modality.js';
+	import { watchPresses } from '../core/press.js';
 	import {
 		BIBLIOGRAPHY,
 		hasBibliography,
@@ -1677,7 +1678,11 @@
 					(d) =>
 						d.severity === 'error' &&
 						(d.path?.startsWith(`${path}.`) || d.path?.startsWith(`${path}[`))
-				);
+				)
+				.map((d) => {
+					const held = valueIn(value, nestedAddrForFieldPath(d.path!)?.steps ?? []);
+					return typeof held === 'string' ? { ...d, args: { value: held, ...d.args } } : d;
+				});
 		} catch {
 			return [];
 		} finally {
@@ -3057,6 +3062,7 @@
 	bind:this={rootEl}
 	{@attach tooltips}
 	{@attach focusModality}
+	{@attach (root) => watchPresses(root.ownerDocument)}
 	{@attach (root) => hearLanded(root, onLanded)}
 	onkeydowncapture={onTyped}
 	onbeforeinputcapture={onNativeUndo}

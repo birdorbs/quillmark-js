@@ -4,8 +4,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
+import { readDate } from '$lib/core/date';
 import { quillFromYaml } from '../helpers/fixtures.js';
-import { field, mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+import { field, mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import type { VisualEditorProps } from '$lib/visual/props';
 
@@ -61,7 +62,7 @@ function leave(): void {
 }
 const said = (scope: HTMLElement): string | undefined =>
 	scope.querySelector('.qm-diag-list')?.textContent?.trim();
-const REFUSED = DEFAULT_VISUAL_STRINGS.diagFormatViolation('date');
+const REFUSED = DEFAULT_VISUAL_STRINGS.diagNoSuchDate;
 
 describe('a day its month lacks', () => {
 	it.each([
@@ -74,6 +75,13 @@ describe('a day its month lacks', () => {
 		expect(drawn(dated)).toBe(shown);
 		expect(said(dated)).toBe(REFUSED);
 		expect(doc.getStored('due')).toBe('2025-12-25');
+	});
+
+	it('is worded in a record’s cell as in a field', () => {
+		const { dated } = open('box: { due: 2025-12-25 }');
+		typeDate(dated, '02312026');
+		leave();
+		expect(said(dated)).toBe(REFUSED);
 	});
 
 	it('is told to the host, whose page prints the date before it, until it is mended', () => {
@@ -145,6 +153,54 @@ describe('a day its month has', () => {
 		leave();
 		expect(doc.getStored('due')).toBe(saved);
 		expect(said(dated)).toBeUndefined();
+	});
+});
+
+describe('a year of two digits', () => {
+	it.each([
+		['', '030327', '2027-03-03', '03/03/2027'],
+		['due: 2025-12-25', '030327', '2027-03-03', '03/03/2027'],
+		['due: 2025-12-25', '022928', '2028-02-29', '02/29/2028'],
+		['', '030300', '2000-03-03', '03/03/2000']
+	])('over "%s", %s is saved as %s', (line, digits, saved, shown) => {
+		const { dated, doc } = open(line);
+		typeDate(dated, digits);
+		expect(doc.getStored('due') ?? '').not.toBe(saved);
+		leave();
+		expect(doc.getStored('due')).toBe(saved);
+		expect(drawn(dated)).toBe(shown);
+		expect(said(dated)).toBeUndefined();
+	});
+});
+
+describe('a pasted date', () => {
+	it('fills the whole field from any segment, and one that is no date leaves it be', () => {
+		const { dated, doc } = open('due: 2025-12-25');
+		segment(dated, 'day').focus();
+		flushSync();
+		for (const text of ['Q3', '2/31/2028']) paste(segment(dated, 'day'), text);
+		expect(doc.getStored('due')).toBe('2025-12-25');
+		paste(segment(dated, 'day'), ' 4/9/2028\n');
+		leave();
+		expect(drawn(dated)).toBe('04/09/2028');
+		expect(doc.getStored('due')).toBe('2028-04-09');
+	});
+
+	const US = ['month', 'day', 'year'] as const;
+	it.each([
+		['2028-04-09', US, '2028-04-09'],
+		['4/9/28', US, '2028-04-09'],
+		['4/9/2028', ['day', 'month', 'year'] as const, '2028-09-04'],
+		['April 9, 2028', US, '2028-04-09'],
+		['Sun, Sept. 9th 2028', US, '2028-09-09'],
+		['9 Apr 2028', US, '2028-04-09'],
+		['9-Apr-2028', US, '2028-04-09'],
+		['13/9/2028', US, undefined],
+		['4/9/028', US, undefined],
+		['April 2028', US, undefined],
+		['Room 9, 2028', US, undefined]
+	])('%s, with %j the order drawn, is %s', (text, order, read) => {
+		expect(readDate(text, order)).toBe(read);
 	});
 });
 

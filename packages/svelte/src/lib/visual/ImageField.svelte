@@ -118,14 +118,18 @@
 			/>
 			<button
 				type="button"
-				class="qm-chip qm-tap-floor"
+				class="qm-chip qm-tap-floor qm-focus-ring"
 				aria-label={src ? undefined : t.strings.imageChoose}
 				onclick={() => fileEl?.click()}
 			>
 				{src ? t.strings.imageReplace : `+ ${t.strings.imageChoose}`}
 			</button>
 			{#if src}
-				<button type="button" class="qm-chip qm-tap-floor" onclick={() => onCommit(undefined)}>
+				<button
+					type="button"
+					class="qm-chip qm-tap-floor qm-focus-ring"
+					onclick={() => onCommit(undefined)}
+				>
 					{t.strings.imageRemove}
 				</button>
 			{/if}
@@ -145,7 +149,7 @@
 	</div>
 {:else}
 	<input
-		class="qm-input"
+		class="qm-image-key qm-focus-ring"
 		type="text"
 		value={src}
 		{id}
@@ -168,6 +172,22 @@
 		border-radius: var(--_qm-radius-inner);
 	}
 	.qm-image-note {
+		color: var(--_qm-ink-label);
+	}
+	/* A key nobody types here: words on the page's own tone, in no box. */
+	.qm-image-key {
+		width: 100%;
+		box-sizing: border-box;
+		padding: 0;
+		border: 0;
+		border-radius: var(--_qm-radius-inner);
+		background: none;
+		font: inherit;
+		font-size: var(--_qm-text-body);
+		line-height: var(--_qm-leading-body);
+		color: var(--_qm-ink);
+	}
+	.qm-image-key::placeholder {
 		color: var(--_qm-ink-label);
 	}
 	.qm-image-actions {

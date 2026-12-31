@@ -28,7 +28,7 @@
 		value: string | undefined;
 		values: string[];
 		fallback?: string;
-		/** The schema's `ui.blank_title`: what the blank draws as, in place of the em dash. */
+		/** The schema's `ui.blank_title`: what the blank draws as, in place of the ask to choose. */
 		blankTitle?: string;
 		/** An `enum?` cell, which prints `none` unset rather than its blank, and so ghosts
 		 *  `strings.optionalGhost` there. */
@@ -86,26 +86,27 @@
 	// stays the package's rather than the primitive's.
 	let local = $derived(value ?? UNSET);
 
-	/** The blank has no glyph of its own: the quill's `ui.blank_title` stands in for
-	 * it, else an em dash. */
-	const dash = (v: string | undefined) => (v ? humanize(v) : blankTitle || '—');
+	/** A blank is a value where the quill names it (`ui.blank_title`), and else is asked for. */
+	const named = (v: string | undefined) => (v ? humanize(v) : blankTitle || t.strings.enumChoose);
 
 	const unset = $derived(local === UNSET);
 	/** The ghost is a member the render prints, rather than a word for the blank or for
 	 *  `none`: it draws at the default rung (theme.css). */
 	const ghostsMember = $derived(!optional && !!fallback);
-	const ghostText = $derived(optional ? t.strings.optionalGhost : dash(fallback));
+	const ghostText = $derived(optional ? t.strings.optionalGhost : named(fallback));
 	/** The reset row says where it goes: back to the default, or to nothing. */
 	const reset = $derived(ghostsMember ? t.strings.enumReset : t.strings.enumClear);
 	/** The member the list checks: the pick, or the default that prints while unset. */
 	const checked = $derived(unset ? (ghostsMember ? fallback : undefined) : local);
+	/** A written blank with no name of its own draws words, and no value. */
+	const asks = $derived(!local && !blankTitle);
 	/** What the closed trigger shows: the pick, or the ghosted default while unset. */
 	const shown = $derived(
 		blank && !ghostsMember && !blankTitle
 			? t.strings.optionalGhost
 			: unset
 				? ghostText
-				: dash(local)
+				: named(local)
 	);
 
 	/** The root to portal into: `document.body` would escape the consumer's dials
@@ -142,7 +143,7 @@
 			{id}
 			aria-label={id ? undefined : label}
 			aria-describedby={describedBy}
-			data-ghosted={unset ? (ghostsMember ? 'default' : '') : undefined}
+			data-ghosted={unset && ghostsMember ? 'default' : unset || asks ? '' : undefined}
 		>
 			<span class="qm-select-shown">{shown}</span>
 			<Icon name="chevron-down" class="qm-select-chevron" />
@@ -180,14 +181,14 @@
 								<Select.Item
 									class="qm-menu-item qm-select-item"
 									value={v}
-									label={dash(v)}
+									label={named(v)}
 									disabled={!allowed}
 									data-checked={v === checked ? '' : undefined}
 								>
 									<span class="qm-select-check" aria-hidden="true">
 										{#if v === checked}<Icon name="check" />{/if}
 									</span>
-									<span class="qm-select-label">{dash(v)}</span>
+									<span class="qm-select-label">{named(v)}</span>
 									{#if ghostsMember && v === fallback}
 										<span class="qm-select-tag">{t.strings.enumUnsetTag}</span>
 									{/if}

@@ -7,6 +7,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import NumberField from '$lib/visual/NumberField.svelte';
 import type { ResolvedField } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
+import { numberWithin } from '$lib/core/number';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, type, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -50,6 +51,22 @@ function offer(
 	flushSync();
 	return true;
 }
+
+const NUMBERS = quillFromYaml(`quill:
+  name: numbers
+  version: 1.0.0
+  backend: typst
+  description: Numbers.
+typst:
+  plate_file: plate.typ
+schema:
+  document:
+    fields:
+      pages:
+        type: integer
+        default: 12
+      rate: { type: number }
+`);
 
 describe('Escape', () => {
 	const escape = (el: HTMLInputElement): boolean =>
@@ -161,21 +178,35 @@ describe('a settled entry', () => {
 	});
 });
 
+describe('an entry with more than its number in it', () => {
+	it('drops a currency sign and spaces at its ends, and no other mark', () => {
+		const { input, commits } = control(false);
+		for (const entry of ['$450', '450 €', '$ 1,250.50', '£-3', '$1,500', '8%', '4$50', '$'])
+			type(input, entry);
+		expect(commits).toEqual([450, 450, 1250.5, -3, '$1,500', '8%', '4$50', '$']);
+	});
+
+	it.each([
+		['8.875%', false, { plain: '8.875', extra: '%' }],
+		['0%', false, { plain: '0', extra: '%' }],
+		['$1,200', false, { plain: '1200', extra: ',' }],
+		['1,200%', false, { plain: '1200', extra: '%' }],
+		['450 USD', false, { plain: '450', extra: 'USD' }],
+		['-$450', false, { plain: '-450', extra: '$' }],
+		['1 200', true, { plain: '1200', extra: ' ' }],
+		['(450)', true, { plain: '450' }],
+		['No.5', true, { plain: '5', extra: 'No' }],
+		['8.5%', true, undefined],
+		['11.9', true, undefined],
+		['12-14', false, undefined],
+		['ten', false, undefined]
+	])('%s names the number and what to leave out', (entry, integer, held) => {
+		expect(numberWithin(entry, integer)).toEqual(held);
+	});
+});
+
 it('draws the refusal of an entry outside the grammar on its field', () => {
-	const q = quillFromYaml(`quill:
-  name: numbers
-  version: 1.0.0
-  backend: typst
-  description: One integer.
-typst:
-  plate_file: plate.typ
-schema:
-  document:
-    fields:
-      pages:
-        type: integer
-        default: 12
-`);
+	const q = NUMBERS;
 	const doc = q.seedDocument();
 	const { target } = mountEditor(q, doc);
 	const pages = field(target, 'Pages');
@@ -197,4 +228,45 @@ schema:
 	expect(input.value).toBe('12');
 	expect(status()).toBe('');
 	expect(q.reader(doc).get('pages')).toBeUndefined();
+});
+
+it('takes a refused entry as soon as it reads as a number, its text left as typed', () => {
+	const q = NUMBERS;
+	const doc = q.seedDocument();
+	const { target } = mountEditor(q, doc);
+	const rate = field(target, 'Rate');
+	const input = rate.querySelector('input')!;
+	const typed = (text: string) => {
+		input.value = text;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	};
+	type(input, '8.50%');
+	expect(rate.querySelector('.qm-diag-list')).not.toBeNull();
+	typed('8.50');
+	expect(rate.querySelector('.qm-diag-list')).toBeNull();
+	expect(input.value).toBe('8.50');
+	expect(q.reader(doc).get('rate')).toBe(8.5);
+
+	// Mended, the next entry waits to settle again.
+	typed('8.50%');
+	expect(rate.querySelector('.qm-diag-list')).toBeNull();
+	input.dispatchEvent(new Event('blur'));
+	flushSync();
+	expect(rate.querySelector('.qm-diag-list')).not.toBeNull();
+	expect(input.value).toBe('8.50%');
+});
+
+it('draws a refusal that lands under a press once the press has clicked', async () => {
+	const { target } = mountEditor(NUMBERS, NUMBERS.seedDocument());
+	const pages = field(target, 'Pages');
+	const list = () => pages.querySelector<HTMLElement>('.qm-diag-list')!;
+	document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+	type(pages.querySelector('input')!, 'ten');
+	expect(list().querySelector('.error')).not.toBeNull();
+	expect(list().classList.contains('waiting')).toBe(true);
+	document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+	await new Promise((done) => setTimeout(done));
+	flushSync();
+	expect(list().classList.contains('waiting')).toBe(false);
 });
