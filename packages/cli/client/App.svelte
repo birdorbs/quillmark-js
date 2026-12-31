@@ -99,12 +99,12 @@
 		ws: Workspace<PreviewSession>;
 	}
 
-	/** A failure as the strip says it: the place in the quill's source, or the field to fix. */
+	/** A failure as the strip says it: the place in the quill's source, or that it is a field's. */
 	interface Halt {
 		said: string;
 		message?: string;
 		at?: string;
-		field?: DocPath;
+		field?: boolean;
 	}
 
 	/** A file the engine wrote, and the size of its first page. */
@@ -167,6 +167,10 @@
 	/** What the last emit refused. Its own slot: a session that paints can still fail to
 	 *  write a file. */
 	let unemitted = $state.raw<Diagnostic[]>([]);
+	/** The field to fix the last press landed on, which the strip's next press goes past. */
+	let fixing: DocPath | undefined;
+	/** The verb a field to fix refused, which the strip answers until the next edit. */
+	let refusedVerb = $state.raw<typeof emitting | undefined>();
 	/** The verb that `unemitted` refused. */
 	let emitting = $state.raw<'Download' | 'Print'>('Download');
 
@@ -201,11 +205,16 @@
 		if (!open) return undefined;
 		if (live?.status === 'trapped')
 			return { said: 'The preview stopped', message: 'Reload the page to start it again.' };
-		if (toFix.length)
+		if (toFix.length) {
+			const one = toFix.length === 1;
+			const fields = one ? '1 field' : `${toFix.length} fields`;
 			return {
-				said: toFix.length === 1 ? '1 field needs fixing' : `${toFix.length} fields need fixing`,
-				field: toFix[0]
+				said: refusedVerb
+					? `Fix ${fields} to ${refusedVerb.toLowerCase()}`
+					: `${fields} ${one ? 'needs' : 'need'} fixing`,
+				field: true
 			};
+		}
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
 			return {
@@ -227,20 +236,32 @@
 		};
 	});
 
-	/** Go to the first field to fix, in place of a file that would carry the value
-	 *  before the one on the form. Answers whether there was one. */
-	function mending(): boolean {
-		const field = toFix[0];
-		if (!field) return false;
+	function fix(field: DocPath | undefined): void {
+		if (!field) return;
 		shown = 1;
+		fixing = field;
 		void editorRef?.focusField(field);
+	}
+
+	/** The strip's press: the next field to fix after the one the last press landed on, the
+	 *  first again past the end. */
+	function fixNext(): void {
+		fix(toFix[(toFix.findIndex((field) => field === fixing) + 1) % toFix.length]);
+	}
+
+	/** Go to the first field to fix, in place of a file from `verb` that would carry the value
+	 *  before the one on the form. Answers whether there was one. */
+	function mending(verb: typeof emitting): boolean {
+		if (!toFix.length) return false;
+		refusedVerb = verb;
+		fix(toFix[0]);
 		return true;
 	}
 
 	/** Commit what is still being typed, then `mending`: a refused entry is marked by the commit. */
-	function unfit(): boolean {
+	function unfit(verb: typeof emitting): boolean {
 		flushSync(commitFocused);
-		return mending();
+		return mending(verb);
 	}
 
 	/** Whether the form has nothing to draw: a document card with no field and no body, no card
@@ -429,6 +450,8 @@
 			// A repack carries only what the reader edited.
 			edited = repacked && carry !== undefined;
 			marked = [];
+			fixing = undefined;
+			refusedVerb = undefined;
 		} catch (err) {
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
@@ -531,7 +554,7 @@
 		try {
 			await at.ws.flush();
 			await tick();
-			if (open !== at || mending()) return undefined;
+			if (open !== at || mending(verb)) return undefined;
 			const artifact = await at.ws.render(format);
 			const session = at.ws.state.session;
 			if (artifact && session) {
@@ -552,7 +575,7 @@
 	}
 
 	async function download(format: 'pdf' | 'docx'): Promise<void> {
-		if (unfit()) return;
+		if (unfit('Download')) return;
 		const form = picked?.name;
 		const was = edits;
 		const file = await emit(format, 'Download');
@@ -565,7 +588,7 @@
 	let printing = false;
 
 	async function printPdf(ready?: Emitted): Promise<void> {
-		if (printing || (!ready && unfit())) return;
+		if (printing || (!ready && unfit('Print'))) return;
 		printing = true;
 		const way = wayToPaper();
 		try {
@@ -1315,6 +1338,7 @@
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
+		refusedVerb = undefined;
 	}
 
 	/** Save the reader's write; the document's first one keeps it. A page that keeps nothing
@@ -1857,7 +1881,7 @@
 							{#if halt}
 								<div class="qm-strip" data-testid="stalled">
 									{#if halt.field}
-										<button type="button" data-testid="fix" onclick={mending}>{halt.said}</button>
+										<button type="button" data-testid="fix" onclick={fixNext}>{halt.said}</button>
 									{:else}
 										<span>{halt.said}</span>
 									{/if}
