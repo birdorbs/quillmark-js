@@ -759,7 +759,6 @@
 			clearTimeout(timer);
 			timer = setTimeout(() => {
 				if (pressed || listEl?.contains(doc.activeElement)) return;
-				if (!row.querySelector('[aria-expanded="true"]')) adding = false;
 			});
 		};
 		const press = (): void => void (pressed = true);
@@ -1585,12 +1584,9 @@
 					)}{/each}
 			</div>
 		{/if}
-		<div class={['qm-array-foot', { asked: onStanding }]}>
-			{@render addSlot(
-				nested ? t.strings.arrayAddTo(label ?? '') : t.strings.arrayAdd,
-				t.strings.arrayAddTo(label ?? '')
-			)}
-		</div>
+	</div>
+	<div class={['qm-array-foot', { asked: onStanding }]}>
+		{@render addSlot(t.strings.arrayAdd, t.strings.arrayAddTo(label ?? ''))}
 	</div>
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} member />
@@ -1784,12 +1780,6 @@
 	.qm-array-foot {
 		display: flex;
 		align-items: center;
-		min-height: var(--_qm-box-line);
-		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));
-	}
-	.qm-array-tile:not(.qm-tile) > .qm-array-foot {
-		min-height: 0;
-		padding-inline: 0;
 		margin-inline-start: calc(-1 * var(--_qm-space));
 	}
 	.qm-array-foot.asked {
@@ -1843,8 +1833,7 @@
 	}
 	/* A hairline parts one item from the next, and the last from the add: a table's rule, on
 	 every list, since an item that wraps to two lines is otherwise two items. */
-	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row + .qm-array-row,
-	.qm-tile > .qm-array-rows:not(.qm-array-table) + .qm-array-foot {
+	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row + .qm-array-row {
 		border-block-start: var(--_qm-border-width) solid var(--_qm-well-edge);
 	}
 	/* A control that draws its own box stands in from the list's. */
@@ -2241,18 +2230,6 @@
 			--_slab: var(--_qm-surface-well);
 			background: var(--_qm-surface-well);
 		}
-	}
-	.qm-array-tile:has(> .qm-array-foot:not(.asked))
-		.qm-array-table-row:last-child
-		> :global(.qm-object-bare)::after {
-		content: '';
-		position: absolute;
-		z-index: 2;
-		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--_qm-tap-min)));
-		inset-block-end: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
-		height: var(--_qm-border-width);
-		background: var(--_qm-well-edge);
-		pointer-events: none;
 	}
 	/* A cell's own chrome waits for its row (INVARIANTS §"A field's own chrome waits for
 	 the field"): a picker's chevron and the remove's glyph arrive with the pointer or the

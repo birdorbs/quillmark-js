@@ -3761,15 +3761,17 @@
 		--pill: calc(var(--_qm-space) * 7);
 		display: flex;
 		flex-wrap: wrap;
-		gap: max(var(--_qm-space-2), var(--_qm-tap-min) - var(--pill)) var(--_qm-space-2);
+		margin-inline-start: calc(-1 * var(--_qm-space));
+		gap: max(var(--_qm-space-2), var(--_qm-tap-min) - var(--pill)) var(--_qm-space-3);
 	}
 	.qm-add-kind {
 		display: inline-flex;
 		align-items: center;
 		max-width: 100%;
 		min-height: var(--pill);
-		padding: var(--_qm-space) var(--_qm-space-3);
-		border: var(--_qm-border-width) solid var(--_qm-divider);
+		padding: var(--_qm-space);
+		border-radius: var(--_qm-radius-inner);
+		border: none;
 		font-size: var(--_qm-text-label);
 		font-weight: var(--_qm-weight-mid);
 		line-height: var(--_qm-leading-tight);

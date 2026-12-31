@@ -203,6 +203,7 @@
 	const titleEls: Record<string, HTMLInputElement | undefined> = $state({});
 	const colEls: Record<string, Subform | undefined> = $state({});
 	let rosterEl = $state<HTMLElement | undefined>();
+	let opened = $state(false);
 	let addEl = $state<{ focus: () => void } | undefined>();
 	/** The rows' content read: the boundary's, or, while the set is the default, the
 	 *  literal's own leaf at the codec its declared type names. */
@@ -432,7 +433,7 @@
 				</div>
 			{/each}
 		</div>
-		{#if schema.open}
+		{#if schema.open && opened}
 			<MatrixAdd
 				bind:this={addEl}
 				id={`${base}-add`}
@@ -441,6 +442,20 @@
 			/>
 		{/if}
 	</div>
+	{#if schema.open}
+		<div class="qm-matrix-foot">
+			<button
+				type="button"
+				class="qm-chip qm-focus-ring qm-tap-floor"
+				aria-label={t.strings.matrixAdd(label ?? '')}
+				onclick={async () => {
+					opened = true;
+					await flush();
+					addEl?.focus();
+				}}>+ {t.strings.arrayAdd}</button
+			>
+		</div>
+	{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} />
 </div>
@@ -508,6 +523,15 @@
 		font-variant-numeric: tabular-nums;
 	}
 	/* The members and the add line under them, in the field's one box. */
+	.qm-matrix-foot {
+		display: flex;
+		margin-inline-start: calc(-1 * var(--_qm-space));
+	}
+	.qm-matrix-foot button {
+		font-weight: var(--_qm-weight-mid);
+		padding: 0 var(--_qm-space);
+		line-height: var(--_qm-leading-tight);
+	}
 	.qm-matrix-tile {
 		display: flex;
 		flex-direction: column;
