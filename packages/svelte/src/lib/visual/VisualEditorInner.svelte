@@ -446,7 +446,7 @@
 	}
 
 	/** The controls of a row a removal lands on, where it lands in no cell. */
-	const ROW_CONTROLS = ['.qm-remove', '.qm-element-summary'];
+	const ROW_CONTROLS = ['.qm-remove', '.qm-array-table-row', '.qm-element-summary'];
 	/** Hold where a removal put the focus as where a redo of it ends. */
 	function onLanded(at: Element): void {
 		if (!spot) return;
@@ -1539,7 +1539,7 @@
 			onActiveLeafChange?.({
 				field,
 				cardId: activeCardId,
-				...(byPointer(rootEl) && document.activeElement?.matches('.qm-remove')
+				...(byPointer(rootEl) && document.activeElement?.matches('.qm-remove, .qm-array-table-row')
 					? { unmarked: true }
 					: {})
 			});

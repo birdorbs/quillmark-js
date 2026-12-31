@@ -712,13 +712,13 @@
 	   structures, and with the header what says the
 	   cells under it are a table's. It is a field's edge at rest, the line between two
 	   blanks on a form, so a table and the fields round it are drawn in one line. It runs
-	   on across the remove's track, over its slab, so the table ends on the edge the
+	   on across the end track, over its slab, so the table ends on the edge the
 	   fields above it end on. */
 	.qm-object-bare::before {
 		content: '';
 		position: absolute;
 		z-index: 2;
-		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--_qm-tap-min)));
+		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--table-end)));
 		inset-block-start: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
 		height: var(--_qm-border-width);
 		background: var(--_qm-well-edge);

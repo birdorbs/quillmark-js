@@ -19,7 +19,7 @@ import {
 } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { createField, decode, blockSchema, proseLeafPlugins } from '$lib/core/codec';
-import { DEFAULT_TABLE_STRINGS, tableNodeView } from '$lib/core/codec/table-view.js';
+import { DEFAULT_TABLE_STRINGS as S, tableNodeView } from '$lib/core/codec/table-view.js';
 import { cellSchema } from '$lib/core/codec/schema.js';
 import type { FieldController, LeafViews } from '$lib/core/codec';
 import {
@@ -73,7 +73,7 @@ function placeholderView(): EditorView {
 		state,
 		nodeViews: {
 			island_block: tableNodeView({
-				strings: () => DEFAULT_TABLE_STRINGS,
+				strings: () => S,
 				register: () => () => {},
 				onCellFocus: () => {},
 				clearance: undefined
@@ -330,18 +330,20 @@ function tableLeaf(props?: TableGrid) {
 }
 
 /** The row grips, in order and the header's first, and the column grips. Both read off
- *  the axis each declares, which is what leaves the two caps out of either set: neither
- *  names a line. So a row grip's index in this set is its row in the chrome's space. */
+ *  the axis each declares. So a row grip's index in this set is its row in the chrome's space. */
 function grips(field: FieldController, kind: 'row' | 'column'): HTMLButtonElement[] {
 	return Array.from(
 		field.el.querySelectorAll<HTMLButtonElement>(`.qm-table-grip[data-axis='${kind}']`)
 	);
 }
 
-/** A band's far cap: the bar that appends a line at the end of its own axis. */
-function cap(field: FieldController, kind: 'row' | 'column'): HTMLButtonElement {
-	return field.el.querySelector<HTMLButtonElement>(`.qm-table-add[data-axis='${kind}']`)!;
-}
+/** What the open menu offers, and one of them pressed. */
+const menuItems = () => [...document.querySelectorAll<HTMLElement>('.qm-line-menu-item')];
+const offered = () => menuItems().map((el) => el.textContent);
+const pick = (label: string) =>
+	menuItems()
+		.find((el) => el.textContent === label)!
+		.click();
 
 /** Where the caret is: the island's one focus host, and so where every line verb is
  *  driven from. Re-queried per press, since the caret travels with the line it names and
@@ -475,17 +477,49 @@ describe('the table NodeView', () => {
 		field.destroy();
 	});
 
-	it('a cap appends at the far end of its own axis', () => {
+	it('a grip opens a menu that adds a line on either side of its own', () => {
 		const { field } = tableLeaf(LETTERED);
-		cap(field, 'column').click();
-		expect(columnCount(leafProps(field))).toBe(3);
-		expect(grid(leafProps(field))[0]).toEqual(['h1', 'h2', '']);
-		// Re-queried: an op rebuilds the chrome, so the cap pressed before is not the
-		// element now.
-		cap(field, 'row').click();
-		expect(leafProps(field).rows).toHaveLength(3);
-		// Both grew the rectangle rather than the axis they were on alone.
-		expect(grid(leafProps(field)).every((line) => line.length === 3)).toBe(true);
+		grips(field, 'column')[0].click();
+		pick(S.tableAddRight);
+		expect(grid(leafProps(field))[0]).toEqual(['h1', '', 'h2']);
+		grips(field, 'column')[0].click();
+		pick(S.tableAddLeft);
+		expect(grid(leafProps(field))[0]).toEqual(['', 'h1', '', 'h2']);
+		grips(field, 'row')[1].click();
+		pick(S.tableAddAbove);
+		grips(field, 'row')[2].click();
+		pick(S.tableAddBelow);
+		expect(grid(leafProps(field)).map((line) => line[1])).toEqual(['h1', '', 'a1', '', 'b1']);
+		field.destroy();
+	});
+
+	it('a menu shuts on its grip, on Escape and on a press elsewhere, and a key it has no use for reaches the table', () => {
+		const { field } = tableLeaf(LETTERED);
+		const grip = () => grips(field, 'row')[1];
+		const key = (key: string) =>
+			(document.activeElement ?? document.body).dispatchEvent(
+				new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+			);
+		grip().click();
+		expect(offered()).not.toEqual([]);
+		grip().click();
+		expect(offered()).toEqual([]);
+		grip().click();
+		key('Escape');
+		expect(offered()).toEqual([]);
+		expect(washed(field)).toEqual(['1,0', '1,1']);
+		grip().click();
+		document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		expect(offered()).toEqual([]);
+		grip().click();
+		key('ArrowDown');
+		key('ArrowDown');
+		key('Enter');
+		expect(grid(leafProps(field)).map((line) => line[0])).toEqual(['h1', 'a1', '', 'b1']);
+		grips(field, 'row')[1].click();
+		press(caret(field), 'Backspace');
+		expect(offered()).toEqual([]);
+		expect(grid(leafProps(field)).map((line) => line[0])).toEqual(['h1', '', 'b1']);
 		field.destroy();
 	});
 
@@ -702,7 +736,7 @@ describe('the table NodeView', () => {
 
 // ── Alignment ───────────────────────────────────────────────────────────────
 //
-// A column's alignment is set on the held column: its cluster under a pointer, Shift+Left
+// A column's alignment is set on the held column: its menu under a pointer, Shift+Left
 // and Shift+Right under the caret. Either writes `aligns[c]` as one `set`, so one `Mod-z`
 // takes it back.
 
@@ -735,55 +769,43 @@ describe('a delete against a table steps into it', () => {
 
 const UNALIGNED = normalizeTable({ ...LETTERED, aligns: ['none', 'none'] });
 
-/** A column's alignment cluster. */
-function cluster(field: FieldController, c: number): HTMLElement {
-	return field.el.querySelectorAll<HTMLElement>('.qm-table-align')[c]!;
-}
+/** One alignment in the open menu. */
+const option = (align: string) =>
+	document.querySelectorAll<HTMLButtonElement>('.qm-line-menu-option')[
+		['left', 'center', 'right'].indexOf(align)
+	]!;
 
-/** One toggle of a column's cluster. Re-queried per press: a write rebuilds the chrome. */
-function toggle(field: FieldController, c: number, align: string): HTMLButtonElement {
-	return cluster(field, c).querySelector<HTMLButtonElement>(`[data-align='${align}']`)!;
-}
-
-describe('a held line ends its cluster with a bin', () => {
-	/** The bin of the one cluster that is up. */
-	const bin = (field: FieldController) =>
-		field.el.querySelector<HTMLElement>('.qm-table-align:not([hidden]) > .qm-table-bin')!;
-
+describe('a held line’s menu ends with its deletion', () => {
 	it('deletes the line, and the table once the line is all of it', () => {
 		const { field } = tableLeaf(LETTERED);
-		expect(bin(field)).toBeNull();
 		grips(field, 'row')[1]!.click();
-		bin(field).click();
+		pick(S.tableDeleteLine);
 		expect(grid(leafProps(field))).toEqual([
 			['h1', 'h2'],
 			['b1', 'b2']
 		]);
 		grips(field, 'column')[1]!.click();
-		const line = bin(field).getAttribute('aria-label');
-		bin(field).click();
+		pick(S.tableDeleteLine);
 		expect(grid(leafProps(field))).toEqual([['h1'], ['b1']]);
 		grips(field, 'column')[0]!.click();
-		expect(bin(field).getAttribute('aria-label')).not.toBe(line);
-		bin(field).click();
+		expect(offered()).not.toContain(S.tableDeleteLine);
+		pick(S.tableDelete);
 		expect(field.el.querySelector('table')).toBeNull();
 		field.destroy();
 	});
 });
 
 describe('the first row is the header or a body row', () => {
-	const toggle = (field: FieldController) =>
-		field.el.querySelector<HTMLElement>(
-			'.qm-table-align[data-row] button:not([hidden])[aria-pressed]'
-		);
+	const toggle = () => menuItems().find((el) => el.hasAttribute('aria-pressed'));
 
 	it('the held first row raises the toggle, and a press draws it as a body row', () => {
 		const { field } = tableLeaf(LETTERED);
-		expect(toggle(field)).toBeNull();
 		grips(field, 'row')[1]!.click();
-		expect(toggle(field)).toBeNull();
+		expect(toggle()).toBeUndefined();
 		grips(field, 'row')[0]!.click();
-		const press = toggle(field)!;
+		// A row over the header would be the header.
+		expect(offered()).not.toContain(S.tableAddAbove);
+		const press = toggle()!;
 		expect(press.getAttribute('aria-pressed')).toBe('true');
 		press.click();
 
@@ -799,7 +821,9 @@ describe('the first row is the header or a body row', () => {
 		]);
 		// The row stays held, and the toggle reads released.
 		expect(washed(field)).toEqual(['0,0', '0,1']);
-		expect(toggle(field)!.getAttribute('aria-pressed')).toBe('false');
+		grips(field, 'row')[0]!.click();
+		expect(toggle()!.getAttribute('aria-pressed')).toBe('false');
+		expect(offered()).toContain(S.tableAddAbove);
 
 		undo(outerView(field).state, outerView(field).dispatch);
 		expect(leafProps(field).head).toBeUndefined();
@@ -845,19 +869,20 @@ describe('alignment is set on the held column', () => {
 		const { field } = tableLeaf(UNALIGNED);
 		for (const to of ['left', 'center', 'right'] as const) {
 			grips(field, 'column')[1].click();
-			toggle(field, 1, to).click();
+			option(to).click();
 			expect(leafProps(field).aligns).toEqual(['none', to]);
 			expect(undoDepth(outerView(field).state)).toBe(1);
 			// Held through the rebuild the write costs, so the next press is about it too.
 			expect(washed(field)).toEqual(['0,1', '1,1', '2,1']);
-			expect(toggle(field, 1, to).getAttribute('aria-pressed')).toBe('true');
+			grips(field, 'column')[1].click();
+			expect(option(to).getAttribute('aria-pressed')).toBe('true');
 			press(caret(field), 'z', { ctrlKey: true });
 			expect(leafProps(field).aligns).toEqual(['none', 'none']);
 		}
 		field.destroy();
 	});
 
-	it('Shift+Left and Shift+Right step the held column along the cluster’s order', () => {
+	it('Shift+Left and Shift+Right step the held column along the menu’s order', () => {
 		const { field } = tableLeaf(UNALIGNED);
 		grips(field, 'column')[1].click();
 		const slide = (key: string) => press(caret(field), key, { shiftKey: true });
@@ -873,7 +898,8 @@ describe('alignment is set on the held column', () => {
 		slide('ArrowLeft');
 		expect(leafProps(field).aligns).toEqual(['none', 'left']);
 		expect(washed(field)).toEqual(['0,1', '1,1', '2,1']);
-		expect(toggle(field, 1, 'left').getAttribute('aria-pressed')).toBe('true');
+		grips(field, 'column')[1].click();
+		expect(option('left').getAttribute('aria-pressed')).toBe('true');
 		field.destroy();
 	});
 });
@@ -1005,6 +1031,21 @@ describe('a grip drag moves its line', () => {
 		// The selection travels with the line, or the next Alt+arrow acts on whatever
 		// took the index.
 		expect(washed(field)).toEqual(['2,0', '2,1']);
+		field.destroy();
+	});
+
+	it('the press after a finger’s drag, which sends no click, opens the menu', () => {
+		const { field } = tableLeaf(LETTERED);
+		layout(field);
+		dragGrip(grips(field, 'row')[1], [
+			[35, 55],
+			[35, 60],
+			[35, 80]
+		]);
+		const grip = grips(field, 'row')[2];
+		dragGrip(grip, [[35, 80]]);
+		grip.click();
+		expect(offered()).toContain(S.tableDeleteLine);
 		field.destroy();
 	});
 });
@@ -1528,8 +1569,7 @@ describe('a merged cell draws and edits as one', () => {
 		Array.from(
 			field.el.querySelectorAll<HTMLButtonElement>('.qm-table-cells-option:not([hidden])')
 		);
-	const shown = (field: FieldController) =>
-		field.el.querySelector('.qm-table-align[data-cells]:not([hidden])');
+	const shown = (field: FieldController) => field.el.querySelector('.qm-table-cells:not([hidden])');
 
 	it('a sweep offers Merge, which merges the block, and the merged cell offers Split', () => {
 		const { field } = tableLeaf(LETTERED);
