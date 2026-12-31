@@ -13,6 +13,8 @@
 - **`check` and `render` answer an unknown font with the families the quill has.** Typst files "IBM Plex Sans Condensed" as a width of "IBM Plex Sans", and the hint said to add the file that was already there.
 
 - **A warning repeated across fields names each of them**, up to ten, where it named the first and said how many times it came.
+- **Download and Print carry the number you just typed.** Pressed right after typing, they could send the one before it.
+- **A table keeps to the form's column between phone and desktop widths**, where it stuck out on both sides.
 
 ### New
 
@@ -20,6 +22,14 @@
 - **References open over the preview in Quillmark App**, and over the editor on a phone, so a source is added and cited with the text in reach.
 - **`quillmark schema` takes `--json`**, which prints the usual report, with the schema under `schema`.
 - **`web.links` takes a relative address**, such as `../`, so an app laid in a folder of a site links back to it wherever the site is deployed.
+- **An app with `web.save` off says when work is not saved.** From the first edit the top bar reads "Not saved. Download to keep it.", and the browser asks before a reload or a close takes an edit that was not downloaded. On a phone the line stands over the page.
+
+### Changed
+
+- **A downloaded file is named for its template**, `Invoice.pdf`, where it carried the quill's name and version. A document you named keeps its name.
+- **The count of fields to fix is underlined, and each press goes to the next one.** After a refused Download or Print it says so: "Fix 1 field to download".
+- **A file, a picture or a link the app refuses is said in red**, where it read as a hint, and what a visitor reads calls a quill a template.
+- **The starter letter says what it adds.** Its empty body reads "Just your message, since the greeting and signature are added for you.", and the date's help says what the page prints.
 
 ## v0.213.0 - 2026-12-27
 
