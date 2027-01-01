@@ -138,8 +138,6 @@ export interface VisualStrings
 	/** The accessible name of each control that adds a card past the last. `kind` is the title of
 	 * the kind it adds, which is all the control shows. */
 	addCard: (kind: string) => string;
-	/** The accessible name and the tip of the control on the rule between two cards. */
-	addCardHere: string;
 	/** The tip on an add past the last card: how one starts from the keyboard. */
 	addCardTyped: string;
 	/** The accessible name of the menu `#` opens in a body, of the kinds of card. */
@@ -555,7 +553,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardJoined: 'Joined to the text before',
 	undoAction: 'Undo',
 	addCard: (kind) => `Add ${kind}`,
-	addCardHere: 'Add a section here',
 	addCardTyped: 'Or type # in the text',
 	cardKindsLabel: 'Add',
 	arrayAdd: 'Add',

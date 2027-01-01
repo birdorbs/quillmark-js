@@ -31,7 +31,6 @@
 	import { flushSync, onDestroy, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { keydownHandler } from 'prosemirror-keymap';
-	import { DropdownMenu } from 'bits-ui';
 	import { isQuillmarkError, DOCUMENT_CARD_ADDR } from '@quillmark/wasm';
 	import {
 		addrForFieldPath,
@@ -177,13 +176,12 @@
 	import { setPaper } from './paper.js';
 	import { labelledIn, targetsAround, type Holding } from './targets.js';
 	import Card from './Card.svelte';
-	import Icon from './icons/Icon.svelte';
 	import TipsCard from './TipsCard.svelte';
 	import { holdStill } from './hold.js';
 	import UndoToast from './UndoToast.svelte';
 	import ReviewBar from './ReviewBar.svelte';
 	import FormatPopover from './FormatPopover.svelte';
-	// The add trigger and the kind menu draw shared recipes; a component carrying a
+	// The adds draw a shared recipe; a component carrying a
 	// shared class without also pulling its rule ships unstyled (controls.css).
 	import './controls.css';
 
@@ -1774,7 +1772,7 @@
 	}
 	/** Returns the new card's session key, or `undefined` when the kind seeds nothing
 	 *  or the insert threw: what `insertCard` hands a host that wants to track it. The
-	 *  strip's own add `land`s focus in the new card; a host's leaves focus where it is. */
+	 *  editor's own add `land`s focus in the new card; a host's leaves focus where it is. */
 	function addCard(atIndex: number, kind: string, land = false): CardId | undefined {
 		try {
 			const overlay = doc.seedOverlay(kind);
@@ -1801,7 +1799,7 @@
 		}
 	}
 	/**
-	 * Focus the card the strip just added: its title where the page prints one, selected, so what is
+	 * Focus the card an add button just made: its title where the page prints one, selected, so what is
 	 * typed next names it, else its first field, else its body.
 	 *
 	 * A title takes it as the centring scroll starts, without a scroll of its own, so nothing typed
@@ -1875,13 +1873,6 @@
 		if (found) await land(found, undefined);
 		else cardRefs[cardIndexOf(id)]?.focusHeader();
 	}
-	// A kind picked off the menu lands focus in the card it added, so the menu's close
-	// hands none back to its trigger; an Escape out of the menu still does.
-	let picked = false;
-	function addPicked(atIndex: number, kind: string): void {
-		picked = addCard(atIndex, kind, true) != null;
-	}
-
 	// The list gesture's arming window (`motion.ts`): the reconcile that moves a slot is
 	// the trip, and every other reconcile that happens to move one is not.
 	const arm = reorderArm();
@@ -3181,7 +3172,7 @@
 	</div>
 
 	{@render cardsAdded('head')}
-	<!-- A card and the seam over it are one slot, which is what a reorder moves: the rule that
+	<!-- A card and the rule over it are one slot, which is what a reorder moves: the rule that
 	 starts a card is the same rule wherever the card lands, so it rides along rather than
 	 being slid across. It is also the shape `animate:` asks for, being the keyed block's only
 	 child. -->
@@ -3194,7 +3185,7 @@
 			in:slot
 			out:slot
 		>
-			{@render seam(i)}
+			<div class="qm-card-rule"></div>
 			<!-- A removal's mark wraps the whole card it would take out, so the answer card
 			 stands under the card and not on it. A step lands the focus on it, out of the Tab
 			 walk. -->
@@ -3232,7 +3223,7 @@
 	{/each}
 	{@render cardsAdded('end')}
 	{#if kinds.length}
-		<div class="qm-add-card qm-add-card-bare"></div>
+		<div class="qm-card-rule"></div>
 		{@render adds()}
 	{/if}
 	<ReviewCard
@@ -3312,70 +3303,6 @@
 			{/each}
 		</div>
 	{/if}
-{/snippet}
-
-<!-- The rule a card starts under, and on it the button that starts another there.
-
- With a mouse the button comes up as the pointer reaches the rule. Under a finger it stands where
- `/` and `#` cannot start one, below a card with no body to type them in, and only there is it a
- stop for Tab. It is gated on the schema declaring a card kind, there being nothing to seed
- otherwise. The rule is not, and nor is the card: a kind with no schema degrades to a
- recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
- trapped. -->
-{#snippet seam(atIndex: number)}
-	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.document}
-	{@const bare = !!above?.hasBody}
-	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
-		{#if kinds.length === 1}
-			<button
-				type="button"
-				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-				tabindex={bare ? -1 : undefined}
-				aria-label={merged.addCardHere}
-				data-qm-tip={merged.addCardHere}
-				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
-			>
-		{:else if kinds.length}
-			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
-			 disclosure: it floats out of the page, so raising it moves no card, and
-			 it dismisses on pick, on Escape and on a click outside, none of which a
-			 `<details>` does. The trigger is bits-ui's `<button>`, which is why the
-			 rules below reach it through `:global`. -->
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger
-					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-					tabindex={bare ? -1 : undefined}
-					aria-label={merged.addCardHere}
-					data-qm-tip={merged.addCardHere}><Icon name="plus" /></DropdownMenu.Trigger
-				>
-				<DropdownMenu.Portal to={rootEl}>
-					<DropdownMenu.Content
-						aria-label={merged.cardKindsLabel}
-						collisionBoundary={rootEl ?? []}
-						strategy="absolute"
-						sideOffset={spacePx(rootEl)}
-						onCloseAutoFocus={(e) => {
-							if (picked) e.preventDefault();
-							picked = false;
-						}}
-					>
-						<!-- Portalled out of the row but into the page's root, and carrying the
-						     marker itself: floating is still a detached subtree to the
-						     derivation, like FormatPopover and the enum listbox. The root is the
-						     flip's boundary for the reason it is theirs: it is the box that clips
-						     the surface where the consumer scrolls one. -->
-						<div class="qm-menu-surface qm-kind-menu" data-qm-root>
-							{#each kinds as k (k)}
-								<DropdownMenu.Item class="qm-menu-item" onSelect={() => addPicked(atIndex, k)}
-									>{kindTitle(schemaOf(quill)[k], k)}</DropdownMenu.Item
-								>
-							{/each}
-						</div>
-					</DropdownMenu.Content>
-				</DropdownMenu.Portal>
-			</DropdownMenu.Root>
-		{/if}
-	</div>
 {/snippet}
 
 <!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
@@ -3726,15 +3653,11 @@
 		}
 	}
 	/* The rule runs to the page's edges, past the column, drawn as an outset of nothing so it
-	 adds no width to scroll. A button on it that comes and goes with a pointer takes no room, so the
-	 card under stands as far from every rule; one drawn at rest under a finger keeps its target's
-	 height, the rule through its middle. */
-	.qm-add-card {
+	 adds no width to scroll. */
+	.qm-card-rule {
 		position: relative;
-		display: flex;
-		justify-content: center;
 	}
-	.qm-add-card::before {
+	.qm-card-rule::before {
 		content: '';
 		position: absolute;
 		inset-inline: 0;
@@ -3742,70 +3665,8 @@
 		height: var(--_qm-border-width);
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
 	}
-	.qm-card-slot > .qm-add-card {
+	.qm-card-slot > .qm-card-rule {
 		margin-block-end: var(--_qm-space);
-	}
-	.qm-kind-menu {
-		max-height: var(--bits-dropdown-menu-content-available-height);
-		overflow-y: auto;
-	}
-	/* A round of the page set on the rule, edged as the rule is.
-
-	 `:global`, because the multi-kind trigger is bits-ui's own element and a `class`
-	 passed to a primitive is a plain string that never picks up the scoping hash:
-	 the same seam the enum trigger is styled through. */
-	.qm-add-card :global(.qm-add-btn) {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--_qm-space);
-		box-sizing: border-box;
-		width: calc(var(--_qm-space-5) + var(--_qm-space));
-		height: calc(var(--_qm-space-5) + var(--_qm-space));
-		align-self: center;
-		padding: 0;
-		border: var(--_qm-border-width) solid var(--_qm-divider);
-		background: var(--_qm-page);
-		transition:
-			border-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-add-card :global(.qm-add-btn svg) {
-		width: var(--_qm-glyph-control);
-		height: var(--_qm-glyph-control);
-	}
-	.qm-add-card :global(.qm-add-btn:hover),
-	.qm-add-card :global(.qm-add-btn[data-state='open']) {
-		border-color: var(--_qm-well-edge-active);
-		color: var(--_qm-ink);
-	}
-	@media (hover: hover) {
-		.qm-add-card::after {
-			content: '';
-			position: absolute;
-			inset-inline: 0;
-			inset-block: calc(50% - var(--_qm-space-3));
-		}
-		.qm-add-card :global(.qm-add-btn) {
-			z-index: 1;
-			position: absolute;
-			inset-block-start: 50%;
-			translate: 0 -50%;
-		}
-		.qm-add-card:not(:hover) :global(.qm-add-btn:not(:focus-visible, [data-state='open'])) {
-			border-color: transparent;
-			background: none;
-			color: transparent;
-		}
-	}
-	@media not (hover: hover) {
-		.qm-add-card:not(.qm-add-card-bare) {
-			min-height: var(--_qm-tap-min);
-			margin-block-end: 0;
-		}
-		.qm-add-card-bare :global(.qm-add-btn) {
-			display: none;
-		}
 	}
 	/* No rule runs under these: a rule starts a card, and here there is none yet. */
 	/* Words with no outline, their first on the column's edge, each as tall as a shut section's
@@ -3822,7 +3683,6 @@
 		max-width: 100%;
 		min-height: max(var(--_qm-tap-min), calc(var(--_qm-space) * 7));
 		padding: var(--_qm-space);
-		border-radius: var(--_qm-radius-inner);
 		font-size: var(--_qm-text-label);
 		font-weight: var(--_qm-weight-mid);
 		line-height: var(--_qm-leading-tight);
@@ -3830,7 +3690,7 @@
 		overflow-wrap: anywhere;
 	}
 	@media (forced-colors: active) {
-		.qm-add-card::before {
+		.qm-card-rule::before {
 			border-image: none;
 			background: CanvasText;
 		}
