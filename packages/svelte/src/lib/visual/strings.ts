@@ -62,8 +62,6 @@ export interface VisualStrings
 	// ── Card controls ──────────────────────────────────────────────────────────
 	/** The tip on a card's menu button, and its name ahead of the card's. */
 	cardMenu: string;
-	/** The menu's row that adds a card before this one. */
-	cardAddAbove: string;
 	cardMoveUp: string;
 	cardMoveDown: string;
 	cardDelete: string;
@@ -524,7 +522,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_SHORTCUT_STRINGS,
 	...DEFAULT_LEAVE_STRINGS,
 	cardMenu: 'Options',
-	cardAddAbove: 'Add above',
 	cardMoveUp: 'Move up',
 	cardMoveDown: 'Move down',
 	cardDelete: 'Delete',

@@ -172,21 +172,6 @@ describe('a reorder through the card control', () => {
 		expect(down.getAttribute('aria-disabled')).not.toBe('true');
 	});
 
-	it('adds a card of the kind picked above its own, and lands the focus in it', async () => {
-		const { target } = mountEditor(q, twoSections(q));
-		pickCard(slots(target)[1], DEFAULT_VISUAL_STRINGS.cardAddAbove);
-		await settle();
-		const kinds = [...document.querySelectorAll<HTMLElement>('.qm-card-menu [role="menuitem"]')];
-		expect(kinds).toHaveLength(2);
-		expect(document.activeElement).toBe(kinds[0]);
-		kinds[1].click();
-		flushSync();
-		expect(
-			slots(target).map((s) => s.querySelector<HTMLElement>('.qm-card')!.dataset.qmCard)
-		).toEqual(['section', 'note', 'section']);
-		await vi.waitFor(() => expect(slots(target)[1].contains(document.activeElement)).toBe(true));
-	});
-
 	it('carries a refused commit with the card, not with the index', () => {
 		// `credits` carries the fixture's card-side `integer` (`rights.year`), whose input
 		// hands an entry outside its grammar to the writer, which refuses it.

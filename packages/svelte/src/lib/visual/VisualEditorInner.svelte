@@ -2204,7 +2204,6 @@
 			drafted: (name: string, value: unknown) =>
 				value != null && drafts.get(leafKey(name))?.value === value,
 			move: (dir: -1 | 1, held?: HTMLElement) => pressMove(id, dir, held),
-			addAbove: (kind: string) => void addCard(cardIndexOf(id), kind, true),
 			remove: (pressed: boolean) => removeCardById(id, !pressed),
 			split: (cut: SectionCut) => splitCard(id, cut),
 			get sectionKind() {

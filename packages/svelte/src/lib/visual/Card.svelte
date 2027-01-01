@@ -48,8 +48,6 @@
 		drafted: (name: string, value: unknown) => boolean;
 		/** `held`: the control a pointer pressed, which the move keeps in place. */
 		move: (dir: -1 | 1, held?: HTMLElement) => void;
-		/** Add a card of `kind` before this one. */
-		addAbove: (kind: string) => void;
 		remove: (pressed: boolean) => void;
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
@@ -505,15 +503,7 @@
 {#snippet controls(name: string)}
 	<div class="qm-card-header-right">
 		{#if tag}<span class="qm-card-tag">{tag}</span>{/if}
-		<CardControls
-			{isFirst}
-			{isLast}
-			{name}
-			kinds={kinds.map((kind) => ({ kind, title: kindTitle(schemaOf(quill)[kind], kind) }))}
-			onMove={ops.move}
-			onAddAbove={ops.addAbove}
-			onDelete={ops.remove}
-		/>
+		<CardControls {isFirst} {isLast} {name} onMove={ops.move} onDelete={ops.remove} />
 	</div>
 {/snippet}
 
