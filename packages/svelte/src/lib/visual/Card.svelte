@@ -46,7 +46,8 @@
 		commit: (name: string, value: unknown) => void;
 		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
 		drafted: (name: string, value: unknown) => boolean;
-		move: (dir: -1 | 1, e: MouseEvent) => void;
+		/** `held`: the control a pointer pressed, which the move keeps in place. */
+		move: (dir: -1 | 1, held?: HTMLElement) => void;
 		remove: (pressed: boolean) => void;
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
@@ -502,14 +503,7 @@
 {#snippet controls(name: string)}
 	<div class="qm-card-header-right">
 		{#if tag}<span class="qm-card-tag">{tag}</span>{/if}
-		<CardControls
-			{isFirst}
-			{isLast}
-			{name}
-			onMoveUp={(e) => ops.move(-1, e)}
-			onMoveDown={(e) => ops.move(1, e)}
-			onDelete={(pressed) => ops.remove(pressed)}
-		/>
+		<CardControls {isFirst} {isLast} {name} onMove={ops.move} onDelete={ops.remove} />
 	</div>
 {/snippet}
 
@@ -587,7 +581,7 @@
 		background: inherit;
 		container-type: inline-size;
 		/* What the title gives up to the controls set over its row. */
-		--controls-room: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+		--controls-room: calc(var(--_qm-tap-min) + var(--_qm-space-2));
 	}
 	/* The rule over a card says where it starts, so its title stands close to what it titles: what a
 	 tap target is taller than the title's line overhangs both. */

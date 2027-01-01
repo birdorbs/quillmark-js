@@ -59,7 +59,9 @@ export interface VisualStrings
 		ImageStrings,
 		ShortcutStrings,
 		LeaveStrings {
-	// ── Card controls (accessible names: the buttons are glyphs) ───────────────
+	// ── Card controls ──────────────────────────────────────────────────────────
+	/** The tip on a card's menu button, and its name ahead of the card's. */
+	cardMenu: string;
 	cardMoveUp: string;
 	cardMoveDown: string;
 	cardDelete: string;
@@ -69,7 +71,7 @@ export interface VisualStrings
 	documentTitle: string;
 	/**
 	 * A card control's accessible name, the control's own word and the card it is on, by
-	 * the title the header shows: `Delete, Findings`. An action alone stays the
+	 * the title the header shows: `Options, Findings`. An action alone stays the
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
@@ -519,6 +521,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_IMAGE_STRINGS,
 	...DEFAULT_SHORTCUT_STRINGS,
 	...DEFAULT_LEAVE_STRINGS,
+	cardMenu: 'Options',
 	cardMoveUp: 'Move up',
 	cardMoveDown: 'Move down',
 	cardDelete: 'Delete',

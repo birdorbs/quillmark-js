@@ -328,6 +328,22 @@ export const pickRow = (scope: HTMLElement, k: number, label: string): void =>
 export const removeRow = (scope: HTMLElement, k: number): void =>
 	pickRow(scope, k, DEFAULT_VISUAL_STRINGS.tableDeleteLine);
 
+/** What the menu of the card in `slot` offers, opened. */
+export function cardMenu(slot: HTMLElement): HTMLElement[] {
+	slot.querySelector<HTMLButtonElement>('.qm-card-menu-btn')!.click();
+	flushSync();
+	return [...document.querySelectorAll<HTMLElement>('.qm-card-menu [role="menuitem"]')];
+}
+/** Take `label` from the menu of the card in `slot`: by a key, or with `detail` 1 by a pointer. */
+export function pickCard(slot: HTMLElement, label: string, detail = 0): void {
+	cardMenu(slot)
+		.find((el) => el.textContent === label)!
+		.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+	flushSync();
+}
+export const deleteCard = (slot: HTMLElement): void =>
+	pickCard(slot, DEFAULT_VISUAL_STRINGS.cardDelete);
+
 /** The collapsed rows' summary buttons, in DOM order, scoped to the first repeater
  *  under `scope` (or `scope` itself) and to its own rows: a nested list's are under an
  *  open row and read separately. */

@@ -111,7 +111,6 @@
 	import { cardLayout, nextOpen, stepIn } from './review-order.js';
 	import type { CardId, CardOp, ChangeSource } from './signals.js';
 	import {
-		DOUBLE_TAP_MS,
 		justOffered,
 		REVIEW_KEYS,
 		valueEqual,
@@ -1883,13 +1882,13 @@
 		if (from < 0) return;
 		shiftCard(from, from + dir, held);
 	}
-	/** A move by an arrow. A pointer's press holds the arrow where it was pressed (`hold.ts`), so
-	 *  the next one moves the card on where the page has room to scroll. */
-	function pressMove(id: string, dir: -1 | 1, e: MouseEvent): void {
-		// `detail` is 0 for a press no pointer made.
-		if (e.detail === 0) return moveCardById(id, dir);
+	/** A move from the card's menu. After a pointer's press the menu's button, `held`, stays where
+	 *  it was pressed (`hold.ts`), so the next one moves the card on where the page has room to
+	 *  scroll. */
+	function pressMove(id: string, dir: -1 | 1, held?: HTMLElement): void {
+		if (!held) return moveCardById(id, dir);
 		holdStill(
-			e.currentTarget as HTMLElement,
+			held,
 			() => moveCardById(id, dir, true),
 			() => tripsOf(id).length > 0
 		);
@@ -1921,16 +1920,14 @@
 		if (!(await span.resumes(tick()))) return;
 		if (el.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
 	}
-	/** A deleted card's place is taken by the next, its delete under the same finger, so a press
-	 *  this soon after a delete is the second half of a double tap. */
-	let deletedAt = -Infinity;
-	function removeCardById(id: string): void {
+	/** `keyed`: by a key in the card's menu, whose focus goes with it. */
+	function removeCardById(id: string, keyed = false): void {
 		const i = cardIndexOf(id);
 		if (i < 0) return;
-		// Held visibly, which a pointer's press on delete is not: some engines focus a
-		// pressed button, and the hand-on is the keyboard's.
+		// Held visibly, which a press by a pointer is not: the hand-on is the keyboard's.
 		const focused = document.activeElement;
-		const held = !!focused && !!slotEls[i]?.contains(focused) && focused.matches(':focus-visible');
+		const held =
+			keyed || (!!focused && !!slotEls[i]?.contains(focused) && focused.matches(':focus-visible'));
 		const { kind } = doc.card(i);
 		const shown = model.cards[i];
 		const name = shown ? nameOf(shown) : kindTitle(schemaOf(quill)[kind], kind);
@@ -2206,13 +2203,8 @@
 			commit: (name: string, value: unknown) => commitControl(id, isDocument, name, value),
 			drafted: (name: string, value: unknown) =>
 				value != null && drafts.get(leafKey(name))?.value === value,
-			move: (dir: -1 | 1, e: MouseEvent) => pressMove(id, dir, e),
-			remove: (pressed: boolean) => {
-				const now = performance.now();
-				if (pressed && now - deletedAt < DOUBLE_TAP_MS) return;
-				deletedAt = now;
-				removeCardById(id);
-			},
+			move: (dir: -1 | 1, held?: HTMLElement) => pressMove(id, dir, held),
+			remove: (pressed: boolean) => removeCardById(id, !pressed),
 			split: (cut: SectionCut) => splitCard(id, cut),
 			get sectionKind() {
 				return sections;
