@@ -3,6 +3,8 @@ description: Write in the live editor, get a PDF or Word file. Nothing is saved 
 quills: .
 web:
   save: false
+  examples:
+    paper: documents/keplers-third-law.md
   links:
     Make your own: https://quillmark.dev/getting-started/quickstart/
     GitHub: https://github.com/birdorbs/quillmark

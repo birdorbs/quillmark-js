@@ -64,3 +64,23 @@ it('holds an edit in the tab until a reload, asks before leaving until it is dow
 		expect(await page.evaluate(SEEN)).toEqual({ ...bare, holds: false, asks: false });
 	});
 });
+
+it("opens a quill on the deployer's example, picked or reloaded", async () => {
+	const collection = await temp.collection();
+	const ours = 'Ours to open on.';
+	await writeFile(join(collection, 'ours.md'), `~~~yaml\n$quill: showcase\n~~~\n\n${ours}\n`);
+	await writeFile(
+		join(collection, 'app.yaml'),
+		'web: { save: false, examples: { showcase: ours.md } }\n'
+	);
+	const url = await serveApp(collection, '', ['--drafts']);
+
+	await visit(url, WINDOW, async (page) => {
+		const OPENS = inPage(`return (await until(() => holds(${JSON.stringify(ours)}))) !== null;`);
+		expect(await page.evaluate(OPENS)).toBe(true);
+		expect(await page.evaluate(AWAY_AND_BACK)).toEqual({ away: false, back: false });
+		expect(await page.evaluate(OPENS)).toBe(true);
+		await page.reload();
+		expect(await page.evaluate(OPENS)).toBe(true);
+	});
+});
