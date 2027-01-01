@@ -308,6 +308,12 @@
 	display: flex;
 }
 
+/* Over its neighbour, which would cover the ring on the side they share. */
+.qm-pair > .qm-control:focus-visible {
+	position: relative;
+	z-index: 1;
+}
+
 .qm-pair > .qm-control:first-child {
 	border-start-end-radius: 0;
 	border-end-end-radius: 0;
@@ -331,8 +337,8 @@
 	block-size: var(--qmh-glyph);
 }
 
-/* What a caret opens: a `popover` the host places under it on open, its choices rows on a
-   floating plate. */
+/* What a button opens: a `popover` the host places under it on open, its choices rows on a
+   floating plate, drawn as an editor's own menu is. */
 .qm-dropdown {
 	position: fixed;
 	inset: auto;
@@ -351,9 +357,14 @@
 
 :is(.qm-menu, .qm-verbs) .qm-dropdown .qm-control,
 .qm-dropdown .qm-control {
-	border-color: transparent;
+	min-block-size: var(--qmh-row);
+	padding: 0 var(--qmh-space-2);
+	border: 0;
+	border-radius: var(--qmh-radius-inner);
 	background: none;
 	color: var(--qmh-ink);
+	font-size: var(--qmh-text-row);
+	font-weight: inherit;
 	text-align: start;
 }
 
@@ -493,22 +504,21 @@
 	}
 
 	.qm-menu .qm-control,
+	.qm-menu .qm-dropdown .qm-control,
 	.qm-menu .qm-control.qm-lead {
 		min-block-size: var(--qmh-tap);
 		padding-inline: var(--qmh-space-3);
 		border-color: transparent;
+		border-radius: var(--qmh-radius-inner);
 		background: none;
 		color: var(--qmh-ink);
+		font-size: var(--qmh-text);
+		font-weight: inherit;
 		text-align: start;
 	}
 
 	.qm-menu .qm-control:hover:not(:disabled) {
 		background: var(--qmh-raised-hover);
-	}
-
-	/* The one the page is for keeps a weight where it loses its outline. */
-	.qm-menu .qm-lead {
-		font-weight: var(--qmh-weight-strong);
 	}
 
 	/* A switch in a menu is a row with a tick, which the screen reader hears as pressed and
@@ -542,6 +552,8 @@
 	.qm-menu a {
 		gap: var(--qmh-space);
 		color: var(--qmh-ink);
+		font-size: var(--qmh-text);
+		font-weight: inherit;
 	}
 
 	.qm-menu a:hover {

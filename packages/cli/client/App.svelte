@@ -2002,7 +2002,7 @@
 	{/if}
 	{#if undone}
 		<div class="toast" data-testid="undo-toast">
-			<span>Deleted “{nameOf(undone)}”</span>
+			<span>“{nameOf(undone)}” deleted</span>
 			<button type="button" data-testid="undo" onclick={undo}>Undo</button>
 		</div>
 	{/if}
@@ -2204,21 +2204,34 @@
 		display: flex;
 		align-items: center;
 		gap: var(--qmh-space-3);
-		padding: var(--qmh-space-2) var(--qmh-space-3);
-		border-radius: var(--qmh-radius);
-		background: var(--qmh-ink);
-		color: var(--qmh-surface);
+		padding: var(--qmh-space-2) var(--qmh-space-4);
+		border: var(--qmh-border-width) solid var(--qmh-raised-border);
+		border-radius: 999px;
+		background: var(--qmh-raised);
+		color: var(--qmh-ink);
+		font-size: var(--qmh-text-label);
 		box-shadow: var(--qmh-float);
 	}
 
+	.toast:has(button) {
+		padding-block: var(--qmh-space);
+		padding-inline-end: var(--qmh-space);
+	}
+
 	.toast button {
-		padding: var(--qmh-space-half) var(--qmh-space);
+		min-block-size: var(--qmh-row);
+		padding: 0 var(--qmh-space-2);
 		border: 0;
+		border-radius: 999px;
 		background: none;
 		color: inherit;
 		font: inherit;
-		font-weight: var(--qmh-weight-strong);
+		font-weight: var(--qmh-weight-mid);
 		cursor: pointer;
+	}
+
+	.toast button:hover {
+		background: var(--qmh-raised-hover);
 	}
 
 	/* Beside the tools, in the meta ink: a fact about the build, read once and not
@@ -2480,7 +2493,7 @@
 		position: absolute;
 		inset: 0;
 		z-index: 1;
-		outline: var(--qmh-ring-width) solid var(--qmh-ink);
+		outline: var(--qmh-ring);
 		outline-offset: calc(-1 * var(--qmh-ring-width));
 		pointer-events: none;
 	}

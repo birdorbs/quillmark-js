@@ -268,7 +268,7 @@
 	async function removeItem(id: string, name: string): Promise<void> {
 		const at = added.findIndex((item) => item.id === id);
 		commit(commitMember(map, id, undefined));
-		removed(t.strings.undoRemoved(name));
+		removed(t.strings.undoDeleted(name));
 		await flush();
 		// The caret goes where the row was: the next added item, else the add.
 		const next = added[at] ?? added[at - 1];

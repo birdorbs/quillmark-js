@@ -15,7 +15,7 @@
 	box-shadow: var(--_qm-lift);
 	font-family: var(--_qm-font);
 	font-size: var(--_qm-text-body);
-	line-height: var(--_qm-leading-tight);
+	line-height: var(--_qm-leading-body);
 	color: var(--_qm-ink);
 	user-select: none;
 	-webkit-user-select: none;

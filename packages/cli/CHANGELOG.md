@@ -27,6 +27,7 @@
 
 ### Changed
 
+- **Quillmark App's menus, messages and buttons look like the editor's.** The Download menu, a document's menu and the phone's **⋯** menu have the editor's rows and shadow, the message after a delete is the same light pill, and Download and Preview have the corners a field has.
 - **A downloaded file is named for its template**, `Invoice.pdf`, where it carried the quill's name and version. A document you named keeps its name.
 - **The count of fields to fix is underlined, and each press goes to the next one.** After a refused Download or Print it says so: "Fix 1 field to download".
 - **A file, a picture or a link the app refuses is said in red**, where it read as a hint, and what a visitor reads calls a quill a template.
