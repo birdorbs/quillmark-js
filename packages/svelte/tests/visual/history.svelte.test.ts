@@ -8,6 +8,7 @@ import { merge, type Edit } from '$lib/visual/merge.js';
 import { type as typeKeys } from '../codec/_util.js';
 import { cut, example } from '../helpers/fixtures.js';
 import {
+	deleteCard,
 	field,
 	leaf,
 	mountEditor,
@@ -72,7 +73,7 @@ describe('the document’s history', () => {
 		await did(() => typeLeaf(field(target, 'Title'), 'One'));
 		await did(() => type(field(target, 'Columns').querySelector('input')!, '2'));
 		await did(() => typeLeaf(slots()[0]!.querySelector<HTMLElement>('.qm-card-header')!, 'Two'));
-		await did(() => slots()[0]!.querySelector<HTMLButtonElement>('.qm-card-delete')!.click());
+		await did(() => deleteCard(slots()[0]!));
 		await did(() => void editor.insertCard('note', 0));
 		await did(() => typeLeaf(field(target, 'Title'), 'Three'));
 
@@ -213,7 +214,7 @@ describe('the document’s history', () => {
 
 	it('keeps the focus in the document as a card it stood in goes again', async () => {
 		const { slots } = open();
-		slots()[0]!.querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
+		deleteCard(slots()[0]!);
 		await settle();
 		await key(document.querySelector<HTMLElement>('.qm-editor')!);
 		slots()[0]!.querySelector<HTMLElement>('.qm-card-header [contenteditable="true"]')!.focus();

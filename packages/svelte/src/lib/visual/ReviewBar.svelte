@@ -53,7 +53,7 @@
 		onmousedown={(e) => e.preventDefault()}
 	>
 		{#if of > 1}
-			<div class="qm-arrow-pair">
+			<div class="qm-review-bar-steps">
 				<button
 					type="button"
 					class="qm-icon-btn qm-focus-ring"
@@ -133,13 +133,30 @@
 		min-width: var(--_qm-tap-min);
 		padding: 0;
 	}
+	.qm-review-bar-steps {
+		display: flex;
+		flex: none;
+	}
+	/* Under a finger each arrow keeps the whole target, so its glyph stands at the edge the two
+	   share and the room left over is outside the pair. */
+	@media (pointer: coarse) {
+		.qm-review-bar-steps > :first-child {
+			justify-content: flex-end;
+		}
+		.qm-review-bar-steps > :last-child {
+			justify-content: flex-start;
+		}
+		.qm-review-bar-steps :global(svg) {
+			margin-inline: var(--_qm-space-half);
+		}
+	}
 	/* The overhang gives back the target's room at the bar's start and before the count, so the
 	   pair stands near both. The pair is over the count, whose box takes no press. */
 	@media (pointer: coarse) {
 		.qm-review-bar {
 			--_qm-glyph-control: 18px;
 		}
-		.qm-arrow-pair {
+		.qm-review-bar-steps {
 			position: relative;
 			margin-inline: calc((var(--_qm-glyph-control) - var(--_qm-tap-min)) / 2);
 		}

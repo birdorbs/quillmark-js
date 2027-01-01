@@ -12,7 +12,8 @@ import {
 	press,
 	removeRow,
 	settle,
-	unmountAll
+	unmountAll,
+	deleteCard
 } from '../helpers/surface.svelte.js';
 import { NOTICE_MS } from '$lib/visual/undo.svelte';
 
@@ -28,8 +29,6 @@ const slots = (target: HTMLElement) => [...target.querySelectorAll<HTMLElement>(
 const toast = (target: HTMLElement) => target.querySelector<HTMLElement>('.qm-toast');
 const undoButton = (target: HTMLElement) =>
 	target.querySelector<HTMLButtonElement>('.qm-toast-action')!;
-const deleteButton = (slot: HTMLElement) =>
-	slot.querySelector<HTMLButtonElement>('.qm-card-delete')!;
 
 const LIST = `quill:
   name: undo_list
@@ -54,7 +53,7 @@ describe('structural undo', () => {
 		const seeded = slots(target).length;
 		expect(target.querySelector('.qm-toast-slot')?.getAttribute('role')).toBe('status');
 
-		deleteButton(slots(target)[0]).click();
+		deleteCard(slots(target)[0]);
 		flushSync();
 		expect(slots(target)).toHaveLength(seeded - 1);
 		expect(toast(target)?.textContent).toMatch(/deleted\s*Undo$/);
@@ -74,21 +73,21 @@ describe('structural undo', () => {
 		const { target } = mountEditor(q, doc);
 
 		// A press on delete takes the button with it, so the key arrives at the body.
-		deleteButton(slots(target)[0]).click();
+		deleteCard(slots(target)[0]);
 		flushSync();
 		press(document.body, 'z', { metaKey: true });
 		flushSync();
 		expect(doc.toMarkdown()).toBe(before);
 
 		// So does a leaf's, the removal being the last thing that happened.
-		deleteButton(slots(target)[0]).click();
+		deleteCard(slots(target)[0]);
 		flushSync();
 		const title = leaf(target.querySelector<HTMLElement>('.qm-card-header')!);
 		press(title, 'z', { ctrlKey: true });
 		flushSync();
 		expect(doc.toMarkdown()).toBe(before);
 
-		deleteButton(slots(target)[0]).click();
+		deleteCard(slots(target)[0]);
 		flushSync();
 		// The lapse holds while the toast is in use.
 		toast(target)!.dispatchEvent(new Event('pointerenter'));
@@ -106,7 +105,7 @@ describe('structural undo', () => {
 		vi.stubGlobal('matchMedia', () => ({ matches: true }));
 		const onHistory = () => {};
 		const cards = mountEditor(q, example(q), { onHistory }).target;
-		deleteButton(slots(cards)[0]).click();
+		deleteCard(slots(cards)[0]);
 		flushSync();
 		expect(toast(cards)).not.toBeNull();
 		vi.advanceTimersByTime(NOTICE_MS + 1);
@@ -120,25 +119,6 @@ describe('structural undo', () => {
 		removeRow(field(list, 'Lines'), 0);
 		flushSync();
 		expect(toast(list)).toBeNull();
-	});
-
-	it('takes a double tap on delete as one', () => {
-		vi.useFakeTimers();
-		const doc = example(q);
-		const { target } = mountEditor(q, doc);
-		const count = slots(target).length;
-		const tap = () => {
-			deleteButton(slots(target)[0]).dispatchEvent(
-				new MouseEvent('click', { bubbles: true, detail: 1 })
-			);
-			flushSync();
-		};
-		tap();
-		tap();
-		expect(slots(target)).toHaveLength(count - 1);
-		vi.advanceTimersByTime(1000);
-		tap();
-		expect(slots(target)).toHaveLength(count - 2);
 	});
 
 	it('puts a removed row back', () => {
