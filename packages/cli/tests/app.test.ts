@@ -32,7 +32,8 @@ describe('app.yaml', () => {
 			theme: undefined,
 			authorControls: false,
 			save: true,
-			links: []
+			links: [],
+			examples: {}
 		});
 		expect(app.api).toEqual({ enabled: true, mcp: false, corsOrigins: [] });
 		expect(app.limits).toEqual(defaultLimits());
@@ -48,11 +49,11 @@ describe('app.yaml', () => {
 				'drafts: true',
 				'listen: { host: 0.0.0.0, port: 8080 }',
 				'allow_hosts: [forms.example.org]',
-				'web: { author_controls: true, save: false, links: { GitHub: "https://github.com/o/r", Docs: "https://o.dev/" } }',
+				'web: { author_controls: true, save: false, links: { GitHub: "https://github.com/o/r", Docs: "https://o.dev/" }, examples: { memo: memo.md } }',
 				'api: { cors_origins: ["https://example.org"] }',
 				'limits: { workers: 2, max_ppi: 150 }'
 			].join('\n'),
-			{ 'app.css': ':root { --qm-accent: teal; }' }
+			{ 'app.css': ':root { --qm-accent: teal; }', 'memo.md': '' }
 		);
 		const app = await readApp(await temp.dir(), join(dir, 'app.yaml'));
 		expect(app.quills).toBe(join(dir, 'collection'));
@@ -67,7 +68,8 @@ describe('app.yaml', () => {
 			links: [
 				{ label: 'GitHub', href: 'https://github.com/o/r' },
 				{ label: 'Docs', href: 'https://o.dev/' }
-			]
+			],
+			examples: { memo: join(dir, 'memo.md') }
 		});
 		expect(app.api.corsOrigins).toEqual(['https://example.org']);
 		expect(app.limits).toMatchObject({ workers: 2, queue: 32, max_ppi: 150 });
@@ -91,7 +93,9 @@ describe('app.yaml', () => {
 			['nmae: forms', /no key nmae/],
 			['limits: { worker: 2 }', /no key limits.worker/],
 			['drafts: "yes"', /drafts takes true or false/],
-			['web: { links: { Docs: "javascript:alert(1)" } }', /web.links takes labels/]
+			['web: { links: { Docs: "javascript:alert(1)" } }', /web.links takes labels/],
+			['web: { examples: memo.md }', /web.examples takes quill names/],
+			['web: { examples: { memo: gone.md } }', /names gone.md, which does not exist/]
 		] as const)
 			await expect(readApp(await appWith(yaml)), yaml).rejects.toThrow(said);
 		await expect(readApp(await appWith('name: x'), 'nowhere.yaml')).rejects.toThrow(AppError);

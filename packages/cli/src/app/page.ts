@@ -19,6 +19,7 @@ export async function pageOf(app: App, source: Source, cwd: string, author = fal
 		authorControls: author || app.web.authorControls,
 		save: app.web.save,
 		links: app.web.links,
+		examples: app.web.examples,
 		theme
 	};
 }

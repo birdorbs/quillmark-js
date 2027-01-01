@@ -11,7 +11,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { CLIENT, SINGLE } from '../quill/paths.js';
-import { assertSafeOut, besideOut, labelsOf, pack, stamp, type Page, type Source } from './lay.js';
+import { assertSafeOut, besideOut, filled, pack, stamp, type Page, type Source } from './lay.js';
 import { assertClearable, mark } from './out.js';
 
 const gzipped = promisify(gzip);
@@ -98,7 +98,6 @@ export async function singlePage(
 	);
 	css = css.replace(SHEET_FONT, (_, f: string) => `url(data:font/woff2;base64,${held.get(f)})`);
 
-	const labelled = page.authorControls ? page : { ...page, labels: await labelsOf(quiver) };
 	const read = async (path: string, at: string): Promise<[string, Buffer]> => [
 		path,
 		await readFile(at)
@@ -113,11 +112,11 @@ export async function singlePage(
 	const js = await readFile(join(client, entry.file), 'utf8');
 	const head = [
 		`<style>${inline(css, 'style')}</style>`,
-		`<style>${inline(labelled.theme, 'style')}</style>`,
+		`<style>${inline(page.theme, 'style')}</style>`,
 		`<script id="quillmark-files" type="application/octet-stream" data-index='${attr(index)}'>${packed.toString('base64')}</script>`,
 		`<script type="module">${inline(js, 'script')}</script>`
 	].join('\n\t\t');
-	return stamp(html, labelled, head);
+	return stamp(html, await filled(page, quiver), head);
 }
 
 interface LayFileOptions {

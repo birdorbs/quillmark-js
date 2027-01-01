@@ -8,6 +8,8 @@ The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quil
 
 `app.yaml` turns `web.save` off, so a first-time visitor meets the live editor, its page and a picker over the four quills, and the site keeps nothing they type.
 
+`app.yaml` opens `paper` on `documents/keplers-third-law.md`, the paper quillmark.dev's demo opens on, with each section in a card of its own: the quill's own example holds one card of each kind, so one section.
+
 `static/404.html` forwards an address the playground does not serve to its front page with the query and the fragment, which can name a document. The build lays it as `playground.html` too, an address linked from outside the repository.
 
 Each quill has an address of its own, `/invoice`, `/letter`, `/paper` and `/resume`: a page the build writes that forwards to the app on that quill's example.
