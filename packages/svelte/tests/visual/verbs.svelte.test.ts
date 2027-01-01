@@ -137,6 +137,27 @@ describe('a reorder through the card control', () => {
 		expect(leafKeys(after[1])).toContain(`${captured.cardId}:$body`);
 	});
 
+	it('stays with the card last entered as it moves, whether by a press or the focus', () => {
+		const { target } = mountEditor(q, twoSections(q));
+		const current = () => slots(target).map((slot) => slot.classList.contains('qm-current'));
+		expect(current()).toEqual([false, false]);
+
+		slots(target)[0].querySelector<HTMLElement>('.qm-card-header')!.click();
+		flushSync();
+		expect(current()).toEqual([true, false]);
+
+		moveDown(slots(target)[0]);
+		expect(current()).toEqual([false, true]);
+
+		slots(target)[0].querySelector<HTMLElement>('.qm-card-reorder button')!.focus();
+		flushSync();
+		expect(current()).toEqual([true, false]);
+
+		target.querySelector<HTMLElement>('.qm-primary .qm-card')!.click();
+		flushSync();
+		expect(current()).toEqual([false, false]);
+	});
+
 	it('keeps the focus on a move button that reaches its edge, inert and out of the tab order', () => {
 		const { target, changes } = mountEditor(q, twoSections(q));
 		const moveUp = slots(target)[1].querySelector<HTMLButtonElement>('.qm-card-reorder button')!;

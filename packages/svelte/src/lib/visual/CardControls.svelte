@@ -76,14 +76,23 @@
 		padding: 0;
 	}
 	/* The page at rest is its text: the glyphs come up with the card under the pointer or holding
-	 the focus, and stay where no pointer rests. The glyph fades and never the button, which a tap
-	 has to reach. A move with nowhere to go draws none, and
+	 the focus, and where no pointer rests with the card last tapped into. The glyph fades and
+	 never the button, which a tap has to reach under a hover. A tap with no hover to bring the
+	 glyphs up goes through to the title, so none moves or deletes a card unseen. A move with nowhere to go draws none, and
 	 raises no tip over the blank it leaves. */
 	.qm-card-controls :global(svg) {
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	@media (hover: hover) {
 		:global(.qm-card:not(:hover, :focus-within)) .qm-card-controls :global(svg) {
+			opacity: 0;
+		}
+	}
+	@media (hover: none) {
+		:global(.qm-card-slot:not(.qm-current)) .qm-card-controls {
+			pointer-events: none;
+		}
+		:global(.qm-card-slot:not(.qm-current)) .qm-card-controls :global(svg) {
 			opacity: 0;
 		}
 	}
