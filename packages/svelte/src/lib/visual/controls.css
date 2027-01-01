@@ -1,5 +1,5 @@
 /* The control recipes more than one component draws: the focus ring, the box a
- typed value sits in, the unboxed glyph, the add strip, and the chip. They live here
+ typed value sits in, the unboxed glyph, the add, and the chip. They live here
  rather than per component because Svelte scopes a `<style>` block to the component
  that owns the markup: a component that carries a shared class without also carrying
  its rule ships unstyled, and nothing raises it.
@@ -206,7 +206,7 @@
  stretches one of these to its row gets a width the padding sits inside.
 
  Every button family is named here rather than opting in through a marker: a
- glyph, an add strip and a chip are not sometimes flat, so a class they could be
+ glyph, an add and a chip are not sometimes flat, so a class they could be
  built without is a class one of them will eventually miss.
 
  The type half is the shared rule above, which both families are named in; what
@@ -261,27 +261,15 @@
 	padding: var(--_qm-space-half) var(--_qm-space);
 }
 
-/* An add strip: the between-card trigger. A pill rather than the inner radius,
- because it fills on hover instead of tinting ink: it rests unfilled on
- `--_qm-opacity-idle`, so a hover shifting ink alone would have little to shift.
- The recede ladder itself stays with the caller: it is driven by the strip's own
- hover/focus state. The array's add is a chip. */
-:where(.qm-add-affordance) {
-	border-radius: var(--_qm-radius-pill);
-	transition:
-		opacity var(--_qm-duration-fast) var(--_qm-ease-reverse),
-		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-}
-
 /* A well spans and sinks. A chip hugs, and like every button it rests unfilled:
  the fill arrives on hover. Named (a label) or unnamed (the glyph is the name) —
  the array's add and the card header's reorder/delete. The card's own radius: a
  chip sits on the card, where a well takes the inner because it is cut into it. A
- glyph riding another plane stays `.qm-icon-btn`; a gap that is the insertion
- stays `.qm-add-affordance`.
+ glyph riding another plane stays `.qm-icon-btn`; the adds past the last card are
+ `.qm-add-affordance`.
 
  Ink is the label rung at rest and the body rung under the pointer, the same
- ladder the add strip takes: a chip that sat at `--_qm-ink` read as a written
+ ladder those adds take: a chip that sat at `--_qm-ink` read as a written
  value. */
 :where(.qm-chip) {
 	font: inherit;
@@ -430,7 +418,7 @@
 	}
 }
 
-/* A floating list of choices: the enum's listbox and the card stack's kind menu.
+/* A floating list of choices: the enum's listbox and the menu a text's `/`, `@` and `#` open.
  Both portal into the nearest `[data-qm-root]`, and both are picked from, so the
  surface (its edge, its inset, its ink) and the item (its pad, its radius, the
  rung a highlight fills with) are one recipe rather than two that agree until one
