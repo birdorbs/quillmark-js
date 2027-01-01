@@ -589,12 +589,6 @@
 		/* What the title gives up to the controls set over its row. */
 		--controls-room: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
 	}
-	/* The step that parts the move pair from delete (`CardControls`). */
-	@media (pointer: coarse) {
-		.qm-card-header {
-			--controls-room: calc(3 * var(--_qm-tap-min) + 2 * var(--_qm-space-2));
-		}
-	}
 	/* The rule over a card says where it starts, so its title stands close to what it titles: what a
 	 tap target is taller than the title's line overhangs both. */
 	.qm-card-header:not(.qm-card-header-kind) {
@@ -655,6 +649,11 @@
 		/* The overhang is the tap target's own centring given back, so the last glyph ends on
 		 the page's column rather than the pad around it. */
 		margin-inline-end: calc(-1 * (var(--_qm-tap-min) - var(--_qm-glyph-control)) / 2);
+	}
+	@media (pointer: coarse) {
+		.qm-card-header-right {
+			--_qm-glyph-control: 18px;
+		}
 	}
 	.qm-card-header > :global(.qm-field) {
 		flex: 1;

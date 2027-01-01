@@ -34,7 +34,7 @@
 </script>
 
 <div class="qm-card-controls">
-	{#if !sole}<div class="qm-card-reorder">
+	{#if !sole}<div class="qm-card-reorder qm-arrow-pair">
 			<button
 				type="button"
 				class="qm-chip qm-focus-ring"
@@ -68,32 +68,31 @@
 		display: flex;
 		align-items: center;
 	}
-	.qm-card-reorder {
-		display: flex;
-	}
 	/* Squares: the chip's inline pad is for a label. Width and height are one rung
-	 so the hover fill is a square and the glyph sits in the middle. */
+	 so the hover fill is a square. */
 	.qm-card-controls button {
 		width: var(--_qm-tap-min);
 		height: var(--_qm-tap-min);
 		padding: 0;
 	}
-	/* Under a finger all three are drawn at rest, so a step parts the pair that moves from the
-	 press that deletes. */
-	@media (pointer: coarse) {
-		.qm-card-reorder {
-			margin-inline-end: var(--_qm-space-2);
-		}
-	}
 	/* The page at rest is its text: the glyphs come up with the card under the pointer or holding
-	 the focus, and stay where no pointer rests. The glyph fades and never the button, which a tap
-	 has to reach. A move with nowhere to go draws none, and
+	 the focus, and where no pointer rests with the card last tapped into. The glyph fades and
+	 never the button, which a tap has to reach under a hover. A tap with no hover to bring the
+	 glyphs up goes through to the title, so none moves or deletes a card unseen. A move with nowhere to go draws none, and
 	 raises no tip over the blank it leaves. */
 	.qm-card-controls :global(svg) {
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	@media (hover: hover) {
 		:global(.qm-card:not(:hover, :focus-within)) .qm-card-controls :global(svg) {
+			opacity: 0;
+		}
+	}
+	@media (hover: none) {
+		:global(.qm-card-slot:not(.qm-current)) .qm-card-controls {
+			pointer-events: none;
+		}
+		:global(.qm-card-slot:not(.qm-current)) .qm-card-controls :global(svg) {
 			opacity: 0;
 		}
 	}

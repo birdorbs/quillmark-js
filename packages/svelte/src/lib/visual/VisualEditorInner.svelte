@@ -1411,6 +1411,15 @@
 		const place = placeOf(target);
 		if (place && !place.contains(from)) pickNear(target);
 	}
+	/** The card last pressed or focused in, whose controls show where no pointer hovers
+	 *  (`CardControls`). It outlives the focus, which goes with a phone's keyboard. */
+	let currentCard = $state<CardId | undefined>(undefined);
+	function onEnterCard(e: Event): void {
+		const card = e.target instanceof Element ? e.target.closest('.qm-card') : null;
+		if (!card) return;
+		const at = slotEls.findIndex((slot) => slot?.contains(card));
+		currentCard = model.cards[at]?.id;
+	}
 	/** The focus left the editor: the reader is no longer writing in it. */
 	function onLeave(e: FocusEvent): void {
 		if (e.relatedTarget instanceof Node && rootEl?.contains(e.relatedTarget)) return;
@@ -3130,7 +3139,11 @@
 	onpastecapture={noteSpot}
 	onpointerdowncapture={onPick}
 	onmousedowncapture={onSecondPress}
-	onfocusin={onArrive}
+	onfocusin={(e) => {
+		onEnterCard(e);
+		onArrive(e);
+	}}
+	onclickcapture={onEnterCard}
 	onfocusout={onLeave}
 	onkeydown={(e) => {
 		onArrow(e);
@@ -3174,7 +3187,13 @@
 	 child. -->
 	{#each model.cards as c, i (c.id)}
 		{@const removal = reviewing.cards.removes.get(c.id)}
-		<div class="qm-card-slot" bind:this={slotEls[i]} animate:reorder={arm.armed} in:slot out:slot>
+		<div
+			class={['qm-card-slot', { 'qm-current': c.id === currentCard }]}
+			bind:this={slotEls[i]}
+			animate:reorder={arm.armed}
+			in:slot
+			out:slot
+		>
 			{@render seam(i)}
 			<!-- A removal's mark wraps the whole card it would take out, so the answer card
 			 stands under the card and not on it. A step lands the focus on it, out of the Tab
