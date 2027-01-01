@@ -3,8 +3,9 @@
 // out, so where the anchor stands is stubbed.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { cut, example, quill } from '../helpers/fixtures.js';
-import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+import { mountEditor, pickCard, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(() => {
 	unmountAll();
@@ -74,14 +75,8 @@ describe('a second tap on the spot a section shut from', () => {
 	});
 });
 
-describe('a card moved by its arrow', () => {
+describe('a card moved from its menu', () => {
 	const slots = (target: HTMLElement) => [...target.querySelectorAll<HTMLElement>('.qm-card-slot')];
-	const down = (slot: HTMLElement) =>
-		slot.querySelectorAll<HTMLElement>('.qm-card-reorder button')[1]!;
-	const press = (el: HTMLElement, detail = 1) => {
-		el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
-		flushSync();
-	};
 	function three() {
 		const q = cut(['authors'], ['section', 'note']);
 		const mounted = mountEditor(q, example(q));
@@ -92,15 +87,16 @@ describe('a card moved by its arrow', () => {
 		return mounted.target;
 	}
 
-	it('holds the arrow under the pointer, and not under a key', () => {
+	it('holds its button under the pointer, and not under a key', () => {
 		const target = three();
 		const seen = trips();
-		const arrow = down(slots(target)[0]!);
-		arrow.getBoundingClientRect = () =>
-			({ top: slots(target).findIndex((s) => s.contains(arrow)) * 100 }) as DOMRect;
-		press(arrow, 0);
+		const slot = slots(target)[0]!;
+		const button = slot.querySelector<HTMLElement>('.qm-card-menu-btn')!;
+		button.getBoundingClientRect = () =>
+			({ top: slots(target).findIndex((s) => s.contains(button)) * 100 }) as DOMRect;
+		pickCard(slot, DEFAULT_VISUAL_STRINGS.cardMoveDown);
 		expect(seen).toEqual([]);
-		press(arrow);
+		pickCard(slot, DEFAULT_VISUAL_STRINGS.cardMoveDown, 1);
 		expect(seen).toEqual([100]);
 	});
 });

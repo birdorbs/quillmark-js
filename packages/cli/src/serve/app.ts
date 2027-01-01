@@ -12,6 +12,7 @@ import type { Server } from 'node:http';
 import { message } from '../check.js';
 import {
 	assertClient,
+	filled,
 	isQuillDir,
 	layPage,
 	pack,
@@ -71,7 +72,7 @@ export async function runApp(options: AppOptions): Promise<Running> {
 	// Before the server, so the first request finds a whole generation rather than an empty
 	// directory.
 	await repack();
-	if (page !== undefined) await layPage(work, page, quiver);
+	if (page !== undefined) await layPage(work, await filled(page, quiver));
 	const routes = await options.routes?.(quiver);
 
 	const mounts: Mount[] =

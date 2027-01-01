@@ -24,6 +24,7 @@
 - **`quillmark schema` takes `--json`**, which prints the usual report, with the schema under `schema`.
 - **`web.links` takes a relative address**, such as `../`, so an app laid in a folder of a site links back to it wherever the site is deployed.
 - **An app with `web.save` off asks before it loses work.** The browser asks before a reload or a close takes an edit that was not downloaded.
+- **`web.examples` in `app.yaml` picks the document a template opens on**, as quill names mapped to Markdown files, where a template's own example holds one card of each kind. `build` and `serve` refuse a document that does not fit its template.
 
 ### Changed
 

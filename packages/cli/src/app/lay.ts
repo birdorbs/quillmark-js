@@ -19,6 +19,7 @@ import { CLIENT, inQuill, followed, within } from '../quill/paths.js';
 import { misplacedIn, noQuillIn } from '../quill/target.js';
 import type { ReportDiagnostic } from '../report.js';
 import { APP_CSS, type Link } from './config.js';
+import { message } from '../check.js';
 import { MARK, assertClearable, mark } from './out.js';
 
 /** What a site is built from: a directory holding `quills/`, one quill, its directory or its
@@ -127,12 +128,16 @@ export interface Page {
 	save: boolean;
 	/** The links `web.links` gives the head, in the file's order. */
 	links: Link[];
+	/** The Markdown file each quill named here opens on, as `web.examples` gives it. */
+	examples?: Record<string, string>;
 	/** The theme's text, already checked; empty for none. */
 	theme: string;
 	/** What the picker calls each quill where the author's controls are off, by name: the
 	 *  newest version's `document.label` and description. Read from the packed quills when the
 	 *  page is laid. */
 	labels?: Record<string, Label>;
+	/** The Markdown `examples` names, by quill, read and checked when the page is laid. */
+	documents?: Record<string, string>;
 }
 
 /** A quill as the public app names it: the document's own label, and the sentence beside it. */
@@ -143,7 +148,7 @@ export interface Label {
 
 /** Each quill's newest title and description in the built quiver at `dir`, by name, where it
  *  has either. */
-export async function labelsOf(dir: string): Promise<Record<string, Label>> {
+async function labelsOf(dir: string): Promise<Record<string, Label>> {
 	const quiver = await fromBuiltDir(dir);
 	const labels: Record<string, Label> = {};
 	for (const name of quiver.quillNames()) {
@@ -157,6 +162,46 @@ export async function labelsOf(dir: string): Promise<Record<string, Label>> {
 			labels[name] = { ...(title ? { title } : {}), ...(description ? { description } : {}) };
 	}
 	return labels;
+}
+
+/** The Markdown each of `files` holds, by quill. One that does not fit the newest version of its
+ *  quill in the built quiver at `dir` is refused, since the page would open on the quill's own
+ *  example without a word. */
+async function documentsOf(
+	files: Record<string, string>,
+	dir: string
+): Promise<Record<string, string>> {
+	const quiver = await fromBuiltDir(dir);
+	const documents: Record<string, string> = {};
+	for (const [name, file] of Object.entries(files)) {
+		if (!quiver.quillNames().includes(name))
+			throw new Error(`web.examples names ${name}, and no quill ${name} is served here`);
+		const quill = await quiver.getQuill(`${name}@${quiver.versionsOf(name)[0]}`);
+		const text = await readFile(file, 'utf8');
+		let refused: string | undefined;
+		try {
+			const doc = quill.parse(text);
+			refused = [...doc.warnings, ...quill.validate(doc)][0]?.message;
+			doc.free();
+		} catch (err) {
+			refused = message(err);
+		}
+		if (refused !== undefined)
+			throw new Error(`web.examples: ${file} does not fit the quill ${name}: ${refused}`);
+		documents[name] = text;
+	}
+	return documents;
+}
+
+/** `page` with what it takes from the built quiver at `quiver`, which the author's page goes
+ *  without: an author judges the quill's own name and example. */
+export async function filled(page: Page, quiver: string): Promise<Page> {
+	if (page.authorControls) return page;
+	return {
+		...page,
+		labels: await labelsOf(quiver),
+		documents: await documentsOf(page.examples ?? {}, quiver)
+	};
 }
 
 const attr = (text: string): string =>
@@ -189,7 +234,10 @@ export function stamp(
 		...(page.links.length === 0 ? [] : [`data-qm-links="${attr(JSON.stringify(page.links))}"`]),
 		...(page.labels === undefined || Object.keys(page.labels).length === 0
 			? []
-			: [`data-qm-labels="${attr(JSON.stringify(page.labels))}"`])
+			: [`data-qm-labels="${attr(JSON.stringify(page.labels))}"`]),
+		...(page.documents === undefined || Object.keys(page.documents).length === 0
+			? []
+			: [`data-qm-examples="${attr(JSON.stringify(page.documents))}"`])
 	].join(' ');
 	return html
 		.replace(open[0], () => `${open[0].slice(0, -1)} ${data}>`)
@@ -208,17 +256,11 @@ export function stamp(
 		.replace(/<\/head>/i, () => `\t${sheet}\n\t</head>`);
 }
 
-/** The stamped `index.html` and the `app.css` written into `dir`, from the client at `client`;
- *  without the author's controls, labelled from the built quiver at `quiver`. */
-export async function layPage(
-	dir: string,
-	page: Page,
-	quiver: string,
-	client = CLIENT
-): Promise<void> {
+/** The `index.html` stamped with `page`, already `filled`, and the `app.css` written into `dir`,
+ *  from the client at `client`. */
+export async function layPage(dir: string, page: Page, client = CLIENT): Promise<void> {
 	const html = await readFile(join(client, 'index.html'), 'utf8');
-	const labelled = page.authorControls ? page : { ...page, labels: await labelsOf(quiver) };
-	await writeFile(join(dir, 'index.html'), stamp(html, labelled));
+	await writeFile(join(dir, 'index.html'), stamp(html, page));
 	await writeFile(join(dir, APP_CSS), page.theme);
 }
 
@@ -294,16 +336,17 @@ export async function layOut({
 	assertClient(client);
 	await assertClearable(out, 'build', emptyOutDir);
 	const at = resolve(out);
-	// Packed beside the out and moved in after the clear, so a source the packer refuses
-	// leaves the last deploy standing.
+	// Packed beside the out and moved in after the clear, so a source the packer refuses or an
+	// example that does not fit leaves the last deploy standing.
 	const beside = await besideOut(at);
 	const packed = join(beside, 'quiver');
 	try {
 		await pack(source, packed, drafts);
+		const whole = await filled(page, packed);
 		await rm(at, { recursive: true, force: true });
 		await mkdir(at, { recursive: true });
 		await cp(client, at, { recursive: true });
-		await layPage(at, page, packed, client);
+		await layPage(at, whole, client);
 		await rename(packed, join(at, 'quiver'));
 		await mark(at, 'build');
 	} finally {

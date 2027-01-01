@@ -59,6 +59,8 @@ export interface App {
 		authorControls: boolean;
 		save: boolean;
 		links: Link[];
+		/** The Markdown file each quill named here opens on, in its own example's place. */
+		examples: Record<string, string>;
 	};
 	api: { enabled: boolean; mcp: boolean; corsOrigins: string[] };
 	limits: Limits;
@@ -83,7 +85,7 @@ export function defaultLimits(): Limits {
 	};
 }
 
-type Kind = 'string' | 'boolean' | 'port' | 'count' | 'strings' | 'links';
+type Kind = 'string' | 'boolean' | 'port' | 'count' | 'strings' | 'links' | 'files';
 
 /** Every key the file takes, by its path, and what its value must be. */
 const KEYS: Record<string, Kind> = {
@@ -99,6 +101,7 @@ const KEYS: Record<string, Kind> = {
 	'web.author_controls': 'boolean',
 	'web.save': 'boolean',
 	'web.links': 'links',
+	'web.examples': 'files',
 	'api.enabled': 'boolean',
 	'api.mcp': 'boolean',
 	'api.cors_origins': 'strings',
@@ -131,6 +134,13 @@ function fits(kind: Kind, value: unknown): boolean {
 				!Array.isArray(value) &&
 				Object.entries(value).every(([label, href]) => label !== '' && isAddress(href))
 			);
+		case 'files':
+			return (
+				value !== null &&
+				typeof value === 'object' &&
+				!Array.isArray(value) &&
+				Object.values(value).every((path) => typeof path === 'string' && path !== '')
+			);
 	}
 }
 
@@ -154,7 +164,8 @@ const WANTS: Record<Kind, string> = {
 	port: 'a port number',
 	count: 'a whole number, 0 or more',
 	strings: 'a list of strings',
-	links: 'labels, each naming an https:// address or a relative one, as ../'
+	links: 'labels, each naming an https:// address or a relative one, as ../',
+	files: 'quill names, each naming a Markdown file'
 };
 
 /** The flat `section.key` values of a parsed file, each held to its kind. */
@@ -235,6 +246,15 @@ export async function readApp(cwd: string, config?: string): Promise<App> {
 		throw new AppError(`${file}: web.theme names ${said}, which does not exist`);
 	if (theme !== undefined) refuseInQuill(theme);
 
+	const examples: Record<string, string> = {};
+	for (const [name, path] of Object.entries(get<Record<string, string>>('web.examples') ?? {})) {
+		const at = resolve(dir, path);
+		if (!existsSync(at))
+			throw new AppError(`${file}: web.examples names ${path}, which does not exist`);
+		refuseInQuill(at);
+		examples[name] = at;
+	}
+
 	const limits = defaultLimits();
 	for (const key of Object.keys(KEYS).filter((k) => k.startsWith('limits.'))) {
 		const value = get<number>(key);
@@ -261,7 +281,8 @@ export async function readApp(cwd: string, config?: string): Promise<App> {
 			save: get('web.save') ?? true,
 			links: Object.entries(get<Record<string, string>>('web.links') ?? {}).map(
 				([label, href]) => ({ label, href })
-			)
+			),
+			examples
 		},
 		api: {
 			enabled: get('api.enabled') ?? true,

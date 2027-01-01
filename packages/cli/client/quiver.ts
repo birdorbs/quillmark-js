@@ -72,6 +72,18 @@ function labels(): Record<string, { title?: string; description?: string }> {
 	}
 }
 
+/** The Markdown `app.yaml`'s `web.examples` opens the quill `name` on, or nothing where it names
+ *  none or the page is the author's. */
+export function stampedExample(name: string): string | undefined {
+	const said = document.documentElement.dataset.qmExamples;
+	if (said === undefined) return undefined;
+	try {
+		return (JSON.parse(said) as Record<string, string>)[name];
+	} catch {
+		return undefined;
+	}
+}
+
 /** What the app calls a form: its `document.label`, else its name in words. A description is a
  *  sentence, said beside the label where a form is chosen and never as its name. */
 export function labelOf(catalog: Catalog | undefined, name: string): string {

@@ -17,7 +17,7 @@ let holding: AbortController | undefined;
  * scroller takes back what the anchor moved. Where it has no room to, near the top of the page,
  * the header rises with the page.
  *
- * A card moved by its arrow is held the same way, the page sliding past it, so each further press
+ * A card moved from its menu is held the same way, the page sliding past it, so each further press
  * moves it on. Its trip starts a frame after the change, a late one where the change was long, so
  * `moving` says it still runs and the hold outlasts it.
  *

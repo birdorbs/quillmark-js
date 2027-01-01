@@ -104,6 +104,28 @@ describe('the layout', () => {
 		expect(await readFile(join(out, 'app.css'), 'utf8')).toBe(theme);
 	});
 
+	it('stamps the document a deployer opens a quill on, and refuses one that does not fit over the last deploy', async () => {
+		const dir = await temp.dir();
+		const out = join(dir, 'dist');
+		const file = join(dir, 'ours.md');
+		const html = () => readFile(join(out, 'index.html'), 'utf8');
+		const on = (over: Partial<Page> = {}) =>
+			lay(out, { page: { ...PAGE, examples: { showcase: file }, ...over } });
+		const ours = '~~~yaml\n$quill: showcase\n~~~\n\nOurs to open on.\n';
+
+		await writeFile(file, ours);
+		await on({ authorControls: true });
+		expect(await html()).not.toContain('Ours to open on.');
+		await on();
+		expect(await html()).toContain('Ours to open on.');
+
+		await writeFile(file, ours.replace('showcase\n', 'showcase\nno_such_field: 1\n'));
+		await expect(on()).rejects.toThrow(/ours\.md does not fit the quill showcase: /);
+		await writeFile(file, ours);
+		await expect(on({ examples: { nowhere: file } })).rejects.toThrow(/no quill nowhere/);
+		expect(await html()).toContain('Ours to open on.');
+	});
+
 	it('names the drafts a pack leaves out, and refuses a folder it would pack no quill from', async () => {
 		const root = await temp.collection();
 		expect(await draftsLeftOut(root, 'build', false)).toEqual(['usaf_memo@0.0.0']);

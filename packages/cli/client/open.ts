@@ -3,11 +3,12 @@
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { Quiver } from '@quillmark/quiver';
 import { messageOf } from './notes';
+import { stampedExample } from './quiver';
 
 /** How the document got here, and what the landing cost. */
 interface Carry {
 	/** `seeded`: the schema's seed, for a first open or a different quill picked.
-	 *  `example`: the quill's example document, in the seed's stead.
+	 *  `example`: the deployer's example or the quill's own, in the seed's stead.
 	 *  `carried`: the previous document, landed under the schema in hand.
 	 *  `reseeded`: the previous document was refused, so the seed stands in.
 	 *  `restored`: a stored document, conformed to the quill in hand. */
@@ -26,6 +27,22 @@ export interface Opened {
 	/** The page's own, freed when the document leaves the screen. */
 	doc: Document;
 	carry: Carry;
+}
+
+/** The document the deployer opens this quill on. It was checked against the newest version, so
+ *  an older one it does not fit opens on its own example. */
+function deployed(quill: Quill, ref: string): Document | undefined {
+	const text = stampedExample(ref.split('@')[0]!);
+	if (text === undefined) return undefined;
+	let doc: Document | undefined;
+	try {
+		doc = quill.parse(text);
+		if (doc.warnings.length === 0) return doc;
+	} catch {
+		// Refused whole.
+	}
+	doc?.free();
+	return undefined;
 }
 
 /**
@@ -74,7 +91,7 @@ export async function openRef(
 		}
 	}
 	if (!doc && examples) {
-		doc = quill.exampleDocument();
+		doc = deployed(quill, ref) ?? quill.exampleDocument();
 		if (doc) landed = { how: 'example', stranded: [] };
 	}
 	doc ??= quill.seedDocument();

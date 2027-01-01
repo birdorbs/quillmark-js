@@ -37,7 +37,7 @@ describe('strings on the mounted surface', () => {
 		const tips = [...target.querySelectorAll('[data-qm-tip]')].map((el) =>
 			el.getAttribute('data-qm-tip')
 		);
-		expect(tips).toContain(DEFAULT_VISUAL_STRINGS.cardMoveUp);
+		expect(tips).toContain(DEFAULT_VISUAL_STRINGS.cardMenu);
 	});
 
 	it('re-renders when the wording changes under a live mount', () => {

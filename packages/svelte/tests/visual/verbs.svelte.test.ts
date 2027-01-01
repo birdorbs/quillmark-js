@@ -10,10 +10,13 @@ import { humanize } from '$lib/visual/structure';
 import { cut, example } from '../helpers/fixtures.js';
 import {
 	caret,
+	cardMenu,
+	deleteCard,
 	field,
 	leaf,
 	mountEditor,
 	openField,
+	pickCard,
 	settle,
 	type,
 	unmountAll,
@@ -109,8 +112,7 @@ describe('a reorder through the card control', () => {
 		flushSync();
 	}
 	function moveDown(slot: HTMLElement): void {
-		slot.querySelectorAll<HTMLButtonElement>('.qm-card-reorder button')[1].click();
-		flushSync();
+		pickCard(slot, DEFAULT_VISUAL_STRINGS.cardMoveDown);
 	}
 	const refusal = (slot: HTMLElement) => slot.querySelector<HTMLElement>('.qm-diag-line');
 
@@ -149,7 +151,7 @@ describe('a reorder through the card control', () => {
 		moveDown(slots(target)[0]);
 		expect(current()).toEqual([false, true]);
 
-		slots(target)[0].querySelector<HTMLElement>('.qm-card-reorder button')!.focus();
+		slots(target)[0].querySelector<HTMLElement>('.qm-card-menu-btn')!.focus();
 		flushSync();
 		expect(current()).toEqual([true, false]);
 
@@ -158,21 +160,16 @@ describe('a reorder through the card control', () => {
 		expect(current()).toEqual([false, false]);
 	});
 
-	it('keeps the focus on a move button that reaches its edge, inert and out of the tab order', () => {
-		const { target, changes } = mountEditor(q, twoSections(q));
-		const moveUp = slots(target)[1].querySelector<HTMLButtonElement>('.qm-card-reorder button')!;
-		moveUp.focus();
-		moveUp.click();
-		flushSync();
-		expect(slots(target)[0].contains(moveUp)).toBe(true);
-		expect(document.activeElement).toBe(moveUp);
-		expect(moveUp.getAttribute('aria-disabled')).toBe('true');
-		expect(moveUp.tabIndex).toBe(-1);
-
-		const moves = changes.length;
-		moveUp.click();
-		flushSync();
-		expect(changes).toHaveLength(moves);
+	it('hands the focus back to the menu button, and offers no move past the edge', async () => {
+		const { target } = mountEditor(q, twoSections(q));
+		const button = slots(target)[1].querySelector<HTMLElement>('.qm-card-menu-btn')!;
+		pickCard(slots(target)[1], DEFAULT_VISUAL_STRINGS.cardMoveUp);
+		await settle();
+		expect(slots(target)[0].contains(button)).toBe(true);
+		await vi.waitFor(() => expect(document.activeElement).toBe(button));
+		const [up, down] = cardMenu(slots(target)[0]);
+		expect(up.getAttribute('aria-disabled')).toBe('true');
+		expect(down.getAttribute('aria-disabled')).not.toBe('true');
 	});
 
 	it('carries a refused commit with the card, not with the index', () => {
@@ -319,7 +316,6 @@ describe('a verb handed a target the surface does not hold', () => {
 	});
 });
 const title = (slot: HTMLElement) => leaf(slot.querySelector<HTMLElement>('.qm-card-header')!);
-const remove = (slot: HTMLElement) => slot.querySelector<HTMLButtonElement>('.qm-card-delete')!;
 
 // A delete takes the node holding the focus with it, which leaves the focus on the page's
 // body; the card beside it is where a keyboard user deleting a run of cards goes next.
@@ -328,7 +324,7 @@ describe('the focus a card delete held', () => {
 		const { target } = mountEditor(q, twoSections(q));
 		const second = slots(target)[1];
 		title(second).focus();
-		remove(second).click();
+		deleteCard(second);
 		await settle();
 		expect(document.activeElement).toBe(title(slots(target)[0]));
 	});
@@ -336,12 +332,12 @@ describe('the focus a card delete held', () => {
 	it('goes to the card that took the place of the first, and then to the add strip', async () => {
 		const { target } = mountEditor(q, twoSections(q));
 		title(slots(target)[0]).focus();
-		remove(slots(target)[0]).click();
+		deleteCard(slots(target)[0]);
 		await settle();
 		expect(slots(target)).toHaveLength(1);
 		expect(document.activeElement).toBe(title(slots(target)[0]));
 
-		remove(slots(target)[0]).click();
+		deleteCard(slots(target)[0]);
 		await settle();
 		expect(slots(target)).toHaveLength(0);
 		expect(document.activeElement?.classList.contains('qm-add-kind')).toBe(true);
