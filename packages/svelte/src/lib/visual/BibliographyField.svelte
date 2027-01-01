@@ -573,7 +573,7 @@
 		const name = nameOf(part);
 		unfolded.delete(part.id);
 		commit(joined([...parts.slice(0, from), ...parts.slice(until)]));
-		offered = notice?.say(t.strings.undoRemoved(name));
+		offered = notice?.say(t.strings.undoDeleted(name));
 		void tick().then(() => {
 			const row = rowButton(next);
 			if (row) row.focus();

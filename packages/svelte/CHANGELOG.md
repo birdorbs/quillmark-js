@@ -14,6 +14,7 @@
 - **The strings `enumReset` and `enumClear` are gone**, with the row they named. Delete them from your `strings`.
 - **The strings `tableAddRow` and `tableAddColumn` are gone**, with the bars they named. Delete them from your `strings`.
 - **The handles of a table and a list stand in the margin beside it**, 16px outside its left edge, in a body and on the form. An editor mounted with less room than that at its side cuts them off.
+- **The string `undoRemoved` is gone.** A removed row and a removed card are both worded by `undoDeleted`. Delete `undoRemoved` from your `strings`.
 - **The string `reviewOutdated` is gone**, with the "Changed since proposed" notice it worded. Delete it from your `strings`. A change whose Accept would take the writer's own edit is worded by `reviewReplaces`.
 
 ### New
@@ -70,7 +71,7 @@
 - **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
 - **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one. It put an empty row in under the one it was pressed in.
 - **Tab in a form's table goes from cell to cell and row to row**, and never to a button between them. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row, as it does in a list of numbers, dates or choices.
-- **A removed row is named by its own words**, `"Logo suite" removed`, where the notice gave the list's name and a number.
+- **A removed row is named by its own words**, `“Logo suite” deleted`, where the notice gave the list's name and a number.
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
 - **A choice nobody has made reads "Choose…"**, where it showed a dash. A quill's `ui.blank_title` still takes its place.
 - **An empty date and time reads `mm / dd / yyyy hh : mm am/pm`**, and a refused date says what is wrong with it: that the date doesn't exist, or that it needs a time.
@@ -82,10 +83,14 @@
 - **An added checklist item's remove button waits for the pointer or the focus**. It stays drawn on a touch screen.
 - **The tips card closes from any tip.** Its close button stood only on the last.
 - **On a phone, a gap parts a card's move arrows from its delete.**
+- **A table in a body is drawn as a form's table is**, on white with the same lines. Its header row is bold and no longer gray.
+- **The preset's menus, corners and focus ring are the editor's.** A `.qm-dropdown` and the narrow `.qm-menu` take an editor menu's type, rows, tint, edge and shadow, a `.qm-control` has the corners of a field, and the focus ring is 2px in `--qm-accent`. `--qmh-ring`, `--qmh-ring-offset`, `--qmh-mark`, `--qmh-row` and `--qmh-text-row` are new.
 - **In the preset's head, a disabled button dims as a disabled icon does**, and a button in a `.qm-strip` is underlined at rest and as tall as a fingertip on a touch screen.
 
 ### Fixed
 
+- **The lines between a list's rows run straight to its edge**, where they curled at both ends, and a row whose menu is open is tinted square between them.
+- **A table handle's menu has rows as tall as every other menu's.**
 - **Menus and popovers stand out in dark mode.** Their edge is as strong as a field's, where it was nearly the colour of the menu, and the small print in them reads at 4.5:1. The format bar's two pickers are filled as buttons, where they were its darkest marks. In the preset, a menu under the head is on the same raised tone and casts a dark shadow, where it glowed white.
 - **The system's own Bold, Italic, Underline and Strikethrough**, in an iPhone's Format menu or on an iPad's keyboard, set the same formatting the format bar does, as one step to undo.
 - **Undo reaches a choice, a date, a number and a switch**, and the edits made in a card before it was deleted.

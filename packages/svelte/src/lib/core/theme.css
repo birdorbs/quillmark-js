@@ -174,8 +174,7 @@
 	/* A pressable at rest, a button in the preview's link bubble: a fill a little over the
 	   hover step. */
 	--_qm-surface-pill: color-mix(in oklab, var(--_qm-fg) 9%, transparent);
-	/* A band laid on the field rather than cut into it: a table's header, the pill a
-	   grip draws, the off switch's track and the unticked box. A resting fill, where
+	/* A band laid on the field rather than cut into it: the off switch's track and the unticked box. A resting fill, where
 	   `hover` above is a state, so the two have to be told apart on a card that shows
 	   both at once: each arm stands one ground step past the hover step at its pole,
 	   which lands the band two steps off the field in dark and a little over in light.
@@ -185,8 +184,7 @@
 		color-mix(in oklab, var(--_qm-bg), var(--_qm-fg) 12%),
 		color-mix(in oklab, var(--_qm-bg), var(--_qm-fg) 18%)
 	);
-	/* The one stroke inside the page: a blockquote's vertical, a tip's rule, a picker's rows,
-	   a table's frame and the lines between its cells. One and a half ground steps off the field at both poles, the
+	/* The one stroke inside the page: a blockquote's vertical, a tip's rule, a picker's rows. One and a half ground steps off the field at both poles, the
 	   same derivation the well takes, so a hairline stands off the field by the
 	   measure the well sinks under it whatever the scheme. Toward the ink, which
 	   is the half of the step `light-dark()` carries: the well always sinks, a stroke

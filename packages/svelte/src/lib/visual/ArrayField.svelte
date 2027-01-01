@@ -792,7 +792,7 @@
 		const values = arr.filter((_, i) => i !== k);
 		onCommit(values);
 		reshaped(was, drewn);
-		if (offer) removed(t.strings.undoRemoved(name));
+		if (offer) removed(t.strings.undoDeleted(name));
 		if (!land) return;
 		const to = next[above ? Math.max(k - 1, 0) : Math.min(k, next.length - 1)];
 		void (async () => {
@@ -1899,6 +1899,18 @@
 	/* A hairline parts one item from the next: a table's rule, on every list, since an item that wraps to two lines is otherwise two items. */
 	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row + .qm-array-row {
 		border-block-start: var(--_qm-border-width) solid var(--_qm-well-edge);
+	}
+	/* The hairline runs straight to the box's edge, so only the box's own corners are round. */
+	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row {
+		border-radius: 0;
+	}
+	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row:first-child {
+		border-start-start-radius: var(--_qm-radius);
+		border-start-end-radius: var(--_qm-radius);
+	}
+	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row:last-child {
+		border-end-start-radius: var(--_qm-radius);
+		border-end-end-radius: var(--_qm-radius);
 	}
 	/* A control that draws its own box stands in from the list's. */
 	.qm-tile > .qm-array-rows:not(.joined, .qm-array-table) > .qm-array-row:not(.qm-element) {

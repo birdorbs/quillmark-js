@@ -202,14 +202,14 @@
 				</button>
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div
-					class="menu"
+					class="qm-dropdown"
 					id={`acts-${kept.id}`}
 					popover="auto"
 					ontoggle={place}
 					onkeydown={(e) => e.key === 'Escape' && e.stopPropagation()}
 				>
 					<button
-						class="act"
+						class="qm-control act"
 						type="button"
 						data-testid="drawer-duplicate"
 						onclick={(e) => act(e, () => onDuplicate(kept))}
@@ -218,7 +218,7 @@
 						>Duplicate</button
 					>
 					<button
-						class="act"
+						class="qm-control act"
 						type="button"
 						data-testid="drawer-delete"
 						onclick={(e) => remove(e, kept)}
@@ -379,56 +379,20 @@
 		fill: currentColor;
 	}
 
-	.menu {
-		position: fixed;
-		inset: auto;
-		margin: var(--qmh-space-half) 0 0;
-		padding: var(--qmh-space);
-		border: var(--qmh-border-width) solid var(--qmh-raised-border);
-		border-radius: var(--qmh-radius);
-		background: var(--qmh-raised);
-		color: inherit;
-		box-shadow: var(--qmh-float);
-	}
-
-	.menu:popover-open {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.act svg {
-		inline-size: var(--qmh-icon);
-		block-size: var(--qmh-icon);
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.75;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-		color: var(--qmh-ink-meta);
-	}
-
 	.act {
 		display: flex;
 		align-items: center;
 		gap: var(--qmh-space-2);
-		min-block-size: var(--qmh-control);
-		padding: 0 var(--qmh-space-3);
-		border: 0;
-		border-radius: var(--qmh-radius);
-		background: none;
-		color: var(--qmh-ink);
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
 	}
 
-	.act:hover {
-		background: var(--qmh-raised-hover);
-	}
-
-	@media (pointer: coarse) {
-		.act {
-			min-block-size: var(--qmh-tap);
-		}
+	.act svg {
+		inline-size: 1em;
+		block-size: 1em;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		color: var(--qmh-ink-meta);
 	}
 </style>
