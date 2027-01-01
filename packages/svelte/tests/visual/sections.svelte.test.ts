@@ -429,7 +429,7 @@ describe('a new card’s title', () => {
 	};
 	const add = (target: HTMLElement) =>
 		[...target.querySelectorAll<HTMLButtonElement>('button')].find(
-			(b) => b.textContent.trim() === '+ Finding'
+			(b) => b.textContent.trim() === '# Finding'
 		)!;
 
 	const ways: Record<

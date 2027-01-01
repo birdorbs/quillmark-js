@@ -61,7 +61,7 @@
 - **A section shuts as it opens, drawn and not cut.** Its fields draw shut at the width they had while its pill and the others glide to their places in the row, where the fields went at once and the pills jumped. An opening section's name glides to the start of its row the same way, and a press part-way through carries on from where the sections are.
 - **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.
 - **`onActiveLeafChange` carries `unmarked`** where a press left the focus on the row of a list or a table. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
-- **The buttons that add a card read `+ Summary` in every quill**, where most read `# Summary`. A tip on each says that typing `#` in the text does the same.
+- **A tip on each button that adds a card** says that typing `#` in the text does the same.
 - **Deleting a card says what went, and offers Undo, in every host.** With `onHistory` set it showed nothing. The message goes after a few seconds there, on a phone too.
 - **A number takes a currency sign and commas between thousands.** `$450` is saved as 450, and `1,200` and `$1,200` as 1200, in a field, in a table's cell, in a paste of spreadsheet cells and in `<Fill>`. A comma before any other count of digits is still a decimal point, so `1,5` is 1.5. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
 - **A year typed as two digits is one of this century.** `27` shows and saves as 2027, where the date was dropped.
