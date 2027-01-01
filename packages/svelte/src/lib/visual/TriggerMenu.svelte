@@ -171,8 +171,7 @@
 <style>
 	/* The surface, its inset, its item pad and the rung a highlight fills with are all
 	   `.qm-menu-surface` / `.qm-menu-item` (controls.css): the same recipe the enum
-	   listbox and the card stack's kind menu draw, because all three are lists picked
-	   from. What is here is this menu's own: a measure, so a long label does not stretch
+	   listbox draws, because both are lists picked from. What is here is this menu's own: a measure, so a long label does not stretch
 	   the surface across the card, and a scroll for a filtered list that stays long. */
 	.qm-trigger-menu {
 		box-sizing: border-box;
