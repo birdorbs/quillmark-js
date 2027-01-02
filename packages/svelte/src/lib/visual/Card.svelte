@@ -547,13 +547,11 @@
 <style>
 	/* A stretch of the page and no plane of its own: the rule over it and its title are what
 	 say a card starts here (`VisualEditorInner` draws the rule), and everything in it starts
-	 and ends on the page's one column. The ground is inherited down to the header, which
-	 rides over what scrolls under it. */
+	 and ends on the page's one column. */
 	.qm-card {
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
-		background: inherit;
 	}
 	.qm-page-title {
 		margin-block-end: var(--_qm-space);
@@ -578,7 +576,6 @@
 		gap: var(--_qm-space-2);
 		padding-block: var(--_qm-space);
 		margin-block: calc(-1 * var(--_qm-space));
-		background: inherit;
 		container-type: inline-size;
 		/* What the title gives up to the controls set over its row. */
 		--controls-room: calc(var(--_qm-tap-min) + var(--_qm-space-2));
@@ -618,8 +615,9 @@
 		opacity: 0;
 		pointer-events: none;
 	}
-	/* Held, its ground and the fade under it run to the pane's edges, as a wide table under them
-	 does, each drawn as an outset, which adds no width to scroll. */
+	/* Only held has it a ground: at rest its box overhangs the first label under it, which a
+	 ground would cut. The ground and the fade under it run to the pane's edges, as a wide table
+	 under them does, each drawn as an outset, which adds no width to scroll. */
 	.qm-card-header:global([data-stuck]) {
 		border-image: linear-gradient(var(--_qm-page), var(--_qm-page)) 0 fill / 0 / 0 100vw;
 	}

@@ -127,6 +127,7 @@
 - **`10*20*30` keeps its asterisks.** A single asterisk opens italics only past a word, as an underscore does.
 - **A focused field draws one mark.** A refused field's focus ring no longer covers its red edge, a focused cell in a tall table row had a second dark box under the ring, and an image field's buttons take the editor's ring.
 - **On a phone, a wide table no longer shows beside the card title held over it.**
+- **On a phone, the first label under a card's title shows whole.** The title's box covered the tops of its letters.
 - **With a mouse, a card's title stands the same distance under its rule, whichever card is above**, and a card's arrow with nowhere to go shows no tip.
 - **The slow reveal follows `prefers-reduced-motion`.**
 
