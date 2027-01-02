@@ -66,8 +66,7 @@
 :where(.qm-control-box),
 :where(.qm-input),
 :where(.qm-prose),
-:where(.qm-icon-btn),
-:where(.qm-add-affordance) {
+:where(.qm-icon-btn) {
 	font: inherit;
 	font-size: var(--_qm-text-body);
 }
@@ -220,7 +219,6 @@
  own block: the tips foot takes the label rung, which is that surface's decision,
  not the family's. */
 :where(.qm-icon-btn),
-:where(.qm-add-affordance),
 :where(.qm-chip) {
 	line-height: 1;
 	box-sizing: border-box;
@@ -237,13 +235,11 @@
  lands elsewhere. */
 @media (hover: hover) {
 	:where(.qm-icon-btn:hover:not(:disabled, [aria-disabled='true'])),
-	:where(.qm-add-affordance:hover:not(:disabled)),
 	:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
 		background: var(--_qm-surface-hover);
 	}
 }
 :where(.qm-icon-btn:disabled),
-:where(.qm-add-affordance:disabled),
 :where(.qm-chip:disabled),
 :where(.qm-icon-btn[aria-disabled='true']),
 :where(.qm-chip[aria-disabled='true']) {
@@ -265,11 +261,10 @@
  the fill arrives on hover. Named (a label) or unnamed (the glyph is the name) —
  the array's add and the card header's reorder/delete. The card's own radius: a
  chip sits on the card, where a well takes the inner because it is cut into it. A
- glyph riding another plane stays `.qm-icon-btn`; the adds past the last card are
- `.qm-add-affordance`.
+ glyph riding another plane stays `.qm-icon-btn`.
 
- Ink is the label rung at rest and the body rung under the pointer, the same
- ladder those adds take: a chip that sat at `--_qm-ink` read as a written
+ Ink is the label rung at rest and the body rung under the pointer, since
+ a chip that sat at `--_qm-ink` read as a written
  value. */
 :where(.qm-chip) {
 	font: inherit;
@@ -284,12 +279,10 @@
 		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 		color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
-:where(.qm-add-affordance),
 :where(.qm-chip) {
 	color: var(--_qm-ink-label);
 }
 @media (hover: hover) {
-	:where(.qm-add-affordance:hover:not(:disabled)),
 	:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
 		color: var(--_qm-ink);
 	}
@@ -558,16 +551,14 @@
 	:where(.qm-tile) {
 		border: var(--_qm-border-width) solid CanvasText;
 	}
-	:where(.qm-chip),
-	:where(.qm-add-affordance) {
+	:where(.qm-chip) {
 		border: var(--_qm-border-width) solid ButtonText;
 	}
 	:where(.qm-icon-btn),
-	:where(.qm-add-affordance),
 	:where(.qm-chip) {
 		opacity: 1;
 	}
-	:where(.qm-icon-btn, .qm-chip, .qm-add-affordance):where(:disabled, [aria-disabled='true']) {
+	:where(.qm-icon-btn, .qm-chip):where(:disabled, [aria-disabled='true']) {
 		color: GrayText;
 	}
 	:where(.qm-menu-item[data-highlighted]) {

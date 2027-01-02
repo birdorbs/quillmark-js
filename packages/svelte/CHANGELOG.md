@@ -45,7 +45,7 @@
 - **A proposal in a table is a flat tint.** A cell a proposal changes takes the tint over the whole cell and a row it adds is one band of it, where each cell held a tinted, dashed box of its own. A cell the proposal leaves empty in a row it adds shows nothing.
 - **A record a proposal adds to a list opens.** Its summary opens onto the record it would add, to read and not to write, where a press only selected it.
 - **`proposalsBetween` returns `moved`**, the cards the answer moved among those it kept, each by where it stood and the card it now follows. The editor draws no move, so tell the writer or write it with `moveCard`.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `arrayRowMenu`, `cardMenu`, `tableAddAbove`, `tableAddBelow`, `tableAddLeft`, `tableAddRight`, `tableDeleteLine`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `arrayRowMenu`, `cardMenu`, `tableAddAbove`, `tableAddBelow`, `tableAddLeft`, `tableAddRight`, `tableDeleteLine`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind, and names the control where the quill declares one; `addCardHere` names it where there are several.
 
 ### Changed
 
@@ -63,11 +63,10 @@
 - **A section shuts as it opens, drawn and not cut.** Its fields draw shut at the width they had while its pill and the others glide to their places in the row, where the fields went at once and the pills jumped. An opening section's name glides to the start of its row the same way, and a press part-way through carries on from where the sections are.
 - **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.
 - **`onActiveLeafChange` carries `unmarked`** where a press left the focus on the row of a list or a table. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
-- **A tip on each button that adds a card** says that typing `#` in the text does the same.
 - **Deleting a card says what went, and offers Undo, in every host.** With `onHistory` set it showed nothing. The message goes after a few seconds there, on a phone too.
 - **A number takes a currency sign and commas between thousands.** `$450` is saved as 450, and `1,200` and `$1,200` as 1200, in a field, in a table's cell, in a paste of spreadsheet cells and in `<Fill>`. A comma before any other count of digits is still a decimal point, so `1,5` is 1.5. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
 - **A year typed as two digits is one of this century.** `27` shows and saves as 2027, where the date was dropped.
-- **"+ Add" stands below the box it adds to**, on the box's left edge, for every list, table, checklist and the references, where it was the box's last line. The buttons that add a card are the same plain words, with no outline.
+- **"+ Add" stands below the box it adds to**, on the box's left edge, for every list, table, checklist and the references, where it was the box's last line.
 - **A checklist opens a line for a new item when "+ Add" is pressed**, where one always stood in its box. The line closes once the item is added, and has a remove button.
 - **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
 - **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
@@ -81,7 +80,7 @@
 - **The link prompt refuses what is no address.** A word or two, or an address with a space in its host, keeps the prompt open under "Check the address." The words being linked stay tinted while it is up.
 - **A cited work is a "reference" in every sentence of the References form**, and a card the quill does not have is called a section of the template, with a message that says nothing is lost.
 - **A picture with no width set reads "Automatic".**
-- **The line between two cards starts one there**, by a press anywhere along it, where a `+` on it did. A `#` shows at its middle under the pointer or the keyboard's focus, and while its menu is open. With several kinds of card it opens a menu of them.
+- **Every line a card starts under adds one there**, by a press anywhere along it, in place of the button for each kind past the last card and the `+` on the line between two. With several kinds of card it opens a menu of them. A `#` always stands on the line past the last card, and shows on the others under the pointer or the keyboard's focus and while the menu is open.
 - **A drag handle's tip says "Drag to move"** ahead of its keys.
 - **An added checklist item's remove button waits for the pointer or the focus**. It stays drawn on a touch screen.
 - **The tips card closes from any tip.** Its close button stood only on the last.

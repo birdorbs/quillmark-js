@@ -1409,8 +1409,8 @@
 		const place = placeOf(target);
 		if (place && !place.contains(from)) pickNear(target);
 	}
-	/** The card last pressed or focused in, whose menu and the sign on the rule under it
-	 *  show where no pointer hovers (`CardControls`, `CardRule`). It outlives the focus, which goes with a phone's keyboard. */
+	/** The card last pressed or focused in, whose menu shows where no pointer hovers
+	 *  (`CardControls`). It outlives the focus, which goes with a phone's keyboard. */
 	let currentCard = $state<CardId | undefined>(undefined);
 	function onEnterCard(e: Event): void {
 		const card = e.target instanceof Element ? e.target.closest('.qm-card') : null;
@@ -2068,12 +2068,12 @@
 			if (draft.card === id && gone(draft.name)) drafts.delete(key);
 	}
 	/** Hand the focus a removed card held to the title of the card before it, else the
-	 *  one that took its place, else the strip that adds one: a focused node the flush
+	 *  one that took its place, else the rule that adds one: a focused node the flush
 	 *  drops leaves the focus on the page's body, and the keyboard's place with it. */
 	async function focusAfterRemove(at: number): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
 		if (cardIds.length) cardRefs[Math.max(at - 1, 0)]?.focusHeader();
-		else rootEl?.querySelector<HTMLElement>('.qm-add-kind')?.focus();
+		else rootEl?.querySelector<HTMLElement>('.qm-card-rule-btn')?.focus();
 	}
 	/** Write card `id` as a `kind`, its values and its `$id` its own still. Two cards cannot hold one
 	 *  `$id` at once, so the original goes first and comes back where `insertCard` refuses: it
@@ -3221,8 +3221,12 @@
 	{/each}
 	{@render cardsAdded('end')}
 	{#if kinds.length}
-		<CardRule />
-		{@render adds()}
+		<CardRule
+			kinds={offered}
+			sign={addSign}
+			standing
+			onAdd={(kind) => addCard(model.cards.length, kind, true)}
+		/>
 	{/if}
 	<ReviewCard
 		bind:this={answerCard}
@@ -3301,24 +3305,6 @@
 			{/each}
 		</div>
 	{/if}
-{/snippet}
-
-<!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
- for these rather than finds them by position. The `#` and the tip say how one starts from the
- keyboard, where a document has a body to type it in. -->
-{#snippet adds()}
-	<div class="qm-add-kinds">
-		{#each offered as { id, name } (id)}
-			<button
-				type="button"
-				class="qm-add-kind qm-add-affordance qm-focus-ring"
-				aria-label={merged.addCard(name)}
-				data-qm-tip={typable ? merged.addCardTyped : undefined}
-				onmousedown={(e) => e.preventDefault()}
-				onclick={() => addCard(model.cards.length, id, true)}>{addSign} {name}</button
-			>
-		{/each}
-	</div>
 {/snippet}
 
 <style>
@@ -3650,26 +3636,5 @@
 	}
 	.qm-card-slot > :global(.qm-card-rule) {
 		margin-block-end: var(--_qm-space);
-	}
-	/* No rule runs under these: a rule starts a card, and here there is none yet. */
-	/* Words with no outline, their first on the column's edge, each as tall as a shut section's
-	 pill or as a target where that is taller. */
-	.qm-add-kinds {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--_qm-space-2) var(--_qm-space-3);
-		margin-inline-start: calc(-1 * var(--_qm-space));
-	}
-	.qm-add-kind {
-		display: inline-flex;
-		align-items: center;
-		max-width: 100%;
-		min-height: max(var(--_qm-tap-min), calc(var(--_qm-space) * 7));
-		padding: var(--_qm-space);
-		font-size: var(--_qm-text-label);
-		font-weight: var(--_qm-weight-mid);
-		line-height: var(--_qm-leading-tight);
-		text-align: start;
-		overflow-wrap: anywhere;
 	}
 </style>

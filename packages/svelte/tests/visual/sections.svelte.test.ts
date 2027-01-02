@@ -427,10 +427,6 @@ describe('a new card’s title', () => {
 		for (const char of text) v.dispatch(v.state.tr.insertText(char));
 		await settle();
 	};
-	const add = (target: HTMLElement) =>
-		[...target.querySelectorAll<HTMLButtonElement>('button')].find(
-			(b) => b.textContent.trim() === '# Finding'
-		)!;
 
 	const ways: Record<
 		string,
@@ -457,11 +453,14 @@ describe('a new card’s title', () => {
 				await enter();
 			}
 		],
-		'the button at the end': [
+		'the rule at the end': [
 			seeded,
 			async (_, target) => {
-				add(target).focus();
-				add(target).click();
+				[...target.querySelectorAll<HTMLElement>('.qm-card-rule-btn')].at(-1)!.click();
+				await settle();
+				[...document.querySelectorAll<HTMLElement>('.qm-card-rule-menu [role="menuitem"]')]
+					.find((el) => el.textContent === 'Finding')!
+					.click();
 				await settle();
 			}
 		]
@@ -512,10 +511,10 @@ describe('a new card’s title', () => {
 		expect(sectionsOf(doc)[0]![0]).toBe('Open item');
 		await vi.waitFor(() => expect(isOffered(activeView(editor).state.selection)).toBe(true));
 	});
-	it('keeps its selection through the second press of a double click on the button', async () => {
+	it('keeps its selection through the second press of a double click on the rule', async () => {
 		const doc = parse();
-		const { target, editor } = mountInner(seeded, doc);
-		add(target).click();
+		const { target, editor } = mountInner(sole, doc);
+		target.querySelector<HTMLElement>('.qm-card-rule-btn')!.click();
 		await settle();
 		await vi.waitFor(() => expect(isOffered(activeView(editor).state.selection)).toBe(true));
 		const second = new MouseEvent('mousedown', { bubbles: true, cancelable: true });

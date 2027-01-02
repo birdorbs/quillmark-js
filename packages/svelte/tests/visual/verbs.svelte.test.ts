@@ -329,7 +329,7 @@ describe('the focus a card delete held', () => {
 		expect(document.activeElement).toBe(title(slots(target)[0]));
 	});
 
-	it('goes to the card that took the place of the first, and then to the add strip', async () => {
+	it('goes to the card that took the place of the first, and then to the rule that adds one', async () => {
 		const { target } = mountEditor(q, twoSections(q));
 		title(slots(target)[0]).focus();
 		deleteCard(slots(target)[0]);
@@ -340,42 +340,35 @@ describe('the focus a card delete held', () => {
 		deleteCard(slots(target)[0]);
 		await settle();
 		expect(slots(target)).toHaveLength(0);
-		expect(document.activeElement?.classList.contains('qm-add-kind')).toBe(true);
+		expect(document.activeElement?.classList.contains('qm-card-rule-btn')).toBe(true);
 	});
 });
 
-// The strip's add is a request to write in the card it makes. A host's `insertCard` is
+// A press on a rule is a request to write in the card it makes. A host's `insertCard` is
 // not: the host holds the focus it means to, and an insert behind it moves none.
-describe('a card the add strip makes', () => {
-	it('takes the focus at its first field, once the centring scroll has run', async () => {
-		const { target } = mountEditor(q, twoSections(q));
-		const add = [...target.querySelectorAll<HTMLElement>('.qm-add-kind')].find(
-			(el) => el.textContent?.trim() === `# ${humanize('section')}`
-		)!;
-		add.click();
-		flushSync();
-
-		const heading = field(slots(target)[2], 'Heading').querySelector('.ProseMirror');
-		await vi.waitFor(() => expect(document.activeElement).toBe(heading));
-	});
-});
-
-describe('the rule between two cards', () => {
-	it('starts a card of the kind picked there, and lands in it', async () => {
-		const { target } = mountEditor(q, twoSections(q));
-		const [above, below] = slots(target);
-		below.querySelector<HTMLButtonElement>('.qm-card-rule-btn')!.click();
+describe('the rule a card starts under', () => {
+	const pick = (rule: HTMLElement) => {
+		rule.click();
 		flushSync();
 		const kind = humanize('section');
 		[...document.querySelectorAll<HTMLElement>('.qm-card-rule-menu [role="menuitem"]')]
 			.find((el) => el.textContent === kind)!
 			.click();
 		flushSync();
+	};
+
+	it.each([
+		['between two cards', 1],
+		['past the last', 2]
+	])('starts a card of the kind picked %s, and lands in it', async (_, at) => {
+		const { target } = mountEditor(q, twoSections(q));
+		const before = slots(target);
+		pick(target.querySelectorAll<HTMLElement>('.qm-card-rule-btn')[at]!);
 
 		const now = slots(target);
-		expect(now).toHaveLength(3);
-		expect([now[0], now[2]]).toEqual([above, below]);
-		await vi.waitFor(() => expect(now[1].contains(document.activeElement)).toBe(true));
+		expect(now.filter((s) => s !== now[at])).toEqual(before);
+		const heading = field(now[at], 'Heading').querySelector('.ProseMirror');
+		await vi.waitFor(() => expect(document.activeElement).toBe(heading));
 	});
 });
 
