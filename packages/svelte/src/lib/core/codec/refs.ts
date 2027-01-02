@@ -42,6 +42,8 @@ export interface Bibliography {
 	source: string;
 	/** Open it on a new work, `added` told its key where one is added. */
 	open(added: (key: string) => void): void;
+	/** Open it on the work `key` names. */
+	edit(key: string): void;
 }
 
 /** What a leaf's references can name past its own content, and what the engine says of them. */
@@ -480,7 +482,9 @@ function trigger(host: RefHost): Trigger<RefRow> {
 					const at = placeKey.getState(view.state);
 					if (view.isDestroyed || at == null || !view.state.doc.resolve(at).parent.inlineContent)
 						return;
-					view.dispatch(placeRef(view.state.tr, at, at, { items: [{ key }] }).scrollIntoView());
+					// The work and its citation are one step, since the page shows only the second.
+					const tr = placeRef(view.state.tr, at, at, { items: [{ key }] }).scrollIntoView();
+					pairStep(() => view.dispatch(tr));
 					view.focus();
 				});
 				return;
@@ -620,6 +624,8 @@ export interface RefDrawing {
 	tex?: string[];
 	/** What its one key names; absent where it has several or the one names nothing. */
 	names?: 'work' | 'target';
+	/** Open the bibliography on the work `key` names. */
+	edit?(key: string): void;
 }
 
 /** What a reference draws, in the form its markdown has: a citation in brackets, one in the sentence
@@ -666,6 +672,7 @@ function drawing(
  */
 export function refMarksPlugin(host: RefHost): Plugin {
 	let held: { reads: unknown[]; set: DecorationSet } | undefined;
+	const edit = (key: string): void => host.scope().bibliography?.edit(key);
 	return new Plugin({
 		// A cell hears nothing of an edit past it.
 		view: () => ({
@@ -707,7 +714,7 @@ export function refMarksPlugin(host: RefHost): Plugin {
 							pos,
 							pos + node.nodeSize,
 							{ ...(title && { title }), ...(lost && { class: 'qm-ref-unresolved' }) },
-							{ ...drawing(ref, found, strings) }
+							{ ...drawing(ref, found, strings), edit }
 						)
 					);
 					return true;

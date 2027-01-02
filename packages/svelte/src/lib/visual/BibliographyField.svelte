@@ -1,6 +1,7 @@
 <!--
- The document's bibliography: BibTeX source, drawn as a button that counts the works in it and opens
- the list of them in a dialog, or in a pane where the host gives it a box beside the text. The list
+ The document's bibliography: BibTeX source, edited as the list of its works in a dialog, or in a
+ pane where the host gives it a box beside the text. The text opens it, by its `@` menu and its
+ citations, and the page draws a button for it only where something in it needs the writer. The list
  names each work as the `@` menu names it. One form both adds a work and edits one: under the list
  for a new one, which an empty list is alone, and in a row for the work it opens. A switch over it
  shows the same work as BibTeX, which for a new one also takes a paste or a file. An entry the form
@@ -57,12 +58,14 @@
 		id?: string;
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
+		/** Nothing on the page opens it: the text does, by its `@` menu and its citations. */
+		quiet?: boolean;
 		/** What the engine says of the source, marked on the button and said in the dialog, where it can
 		 *  be mended. */
 		diagnostics?: Diagnostic[];
 		onCommit: (v: string | undefined) => void;
 	}
-	let { value, label, id, describedBy, diagnostics, onCommit }: Props = $props();
+	let { value, label, id, describedBy, quiet = false, diagnostics, onCommit }: Props = $props();
 
 	type Part = BibPart & { id: string };
 
@@ -264,9 +267,10 @@
 	// ── The dialog ──────────────────────────────────────────────────────────────
 	/** The dialog's contents are drawn: while it is open. */
 	let shown = $state(false);
-	/** Take the focus on the button, the dialog staying shut. */
+	/** Take the focus on the button, the dialog staying shut, or where none is drawn in the dialog. */
 	export function focus(): void {
-		buttonEl?.focus();
+		if (buttonEl) buttonEl.focus();
+		else show();
 	}
 	/** What a work added now is wanted for: the text it was asked for from. */
 	let wanted: ((key: string) => void) | undefined;
@@ -278,6 +282,17 @@
 		flushSync(() => (adding = true));
 		show();
 		(formEl ?? boxEl)?.focus();
+	}
+	/** Open the list with the work `key` names unfolded. */
+	export function edit(key: string): void {
+		wanted = undefined;
+		show();
+		const part = works.find((p) => p.entry?.key === key);
+		if (!part) return;
+		flushSync(() => unfolded.add(part.id));
+		const row = rowButton(part);
+		row?.focus({ preventScroll: true });
+		row?.scrollIntoView?.({ block: 'start' });
 	}
 	/** Open the list, on the form where it holds no work. The browser gives the focus back to
 	 *  whatever had it once the dialog shuts, a caret in the text included. */
@@ -547,7 +562,7 @@
 		}
 		const text = editEntry(base, was, sound, strings);
 		editings.set(part.id, { base, was, now, text });
-		if (text !== part.text) edit(part, text);
+		if (text !== part.text) rewrite(part, text);
 	}
 	function onFormKey(e: KeyboardEvent, part: Part): void {
 		if (e.key !== 'Enter' || e.isComposing) return;
@@ -559,7 +574,7 @@
 	function settle(): void {
 		parts = cut(joined(parts), parts);
 	}
-	function edit(part: Part, text: string): void {
+	function rewrite(part: Part, text: string): void {
 		const read = bibParts(text).find((p) => p.work);
 		parts = parts.map((p) =>
 			p.id === part.id
@@ -686,28 +701,28 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={root}
-	class={['qm-bibliography', { over }]}
+	class={['qm-bibliography', { over, quiet }]}
 	ondragover={dragged}
 	ondragleave={() => (over = false)}
 	ondrop={dropped}
 	onpaste={pasted}
 >
-	<button
-		bind:this={buttonEl}
-		type="button"
-		class="qm-focus-ring qm-bib-button"
-		{id}
-		aria-haspopup="dialog"
-		aria-describedby={describedBy}
-		onclick={show}
-	>
-		<span>{label}</span>
-		{#if works.length}<span class="qm-bib-count">{works.length}</span>{/if}
-		{#if diagnostics?.length}
-			<span class="qm-flag" aria-hidden="true"></span>
-			<span class="qm-visually-hidden">{t.strings.groupFlagged}</span>
-		{/if}
-	</button>
+	{#if !quiet}<button
+			bind:this={buttonEl}
+			type="button"
+			class="qm-focus-ring qm-bib-button"
+			{id}
+			aria-haspopup="dialog"
+			aria-describedby={describedBy}
+			onclick={show}
+		>
+			<span>{label}</span>
+			{#if works.length}<span class="qm-bib-count">{works.length}</span>{/if}
+			{#if diagnostics?.length}
+				<span class="qm-flag" aria-hidden="true"></span>
+				<span class="qm-visually-hidden">{t.strings.groupFlagged}</span>
+			{/if}
+		</button>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 	<!-- A press on the dialog itself is on the ground around it: its contents cover its box. Escape
 	 is the browser's, and arrives as `cancel`, which the file picker also raises. -->
@@ -883,7 +898,7 @@
 									value={part.text}
 									oninput={(e) => {
 										coded.add(part.id);
-										edit(part, e.currentTarget.value);
+										rewrite(part, e.currentTarget.value);
 									}}
 									onblur={settle}></textarea>
 							{/if}
@@ -1018,6 +1033,9 @@
 			var(--_qm-tap-min),
 			calc(var(--_qm-text-body) * var(--_qm-leading-tight) + 5 * var(--_qm-space))
 		);
+	}
+	.qm-bibliography.quiet {
+		min-height: 0;
 	}
 	.qm-bib-button::after {
 		content: '';

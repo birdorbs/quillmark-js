@@ -82,6 +82,10 @@ export interface FieldControl {
 	/** Open the bibliography on a new work, `added` told its key where one is added. Absent on every
 	 *  other control. */
 	open?(added: (key: string) => void): void;
+	/** Open the bibliography on the work `key` names. Absent as {@link open} is. */
+	edit?(key: string): void;
+	/** Whether the control draws nothing on the page, so a change to it has no place to show. */
+	readonly quiet?: boolean;
 	readonly el: HTMLElement;
 }
 

@@ -237,7 +237,8 @@ describe('equations, references and captions in a paste', () => {
 			quill: quill(),
 			addr: {},
 			container: mount(),
-			refs: () => (bibliography ? { bibliography: { source: '', open: () => {} } } : {})
+			refs: () =>
+				bibliography ? { bibliography: { source: '', open: () => {}, edit: () => {} } } : {}
 		});
 		const view = viewOf(field);
 		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));

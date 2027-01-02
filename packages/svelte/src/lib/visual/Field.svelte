@@ -316,7 +316,12 @@
 	let dateEl = $state<{ focus: () => void } | undefined>();
 	let imageEl = $state<{ focus: () => void } | undefined>();
 	let bibliographyEl = $state<
-		{ focus: () => void; open: (added: (key: string) => void) => void } | undefined
+		| {
+				focus: () => void;
+				open: (added: (key: string) => void) => void;
+				edit: (key: string) => void;
+		  }
+		| undefined
 	>();
 	let arrayEl = $state<Inside | undefined>();
 	let objectEl = $state<Inside | undefined>();
@@ -374,7 +379,11 @@
 			focus: focusControl,
 			focusPath: isContainer(field.control) ? focusPath : undefined,
 			openPath: isContainer(field.control) ? openPath : undefined,
-			open: field.control === 'bibliography' ? (added) => bibliographyEl?.open(added) : undefined,
+			open: opensAway ? (added) => bibliographyEl?.open(added) : undefined,
+			edit: opensAway ? (key) => bibliographyEl?.edit(key) : undefined,
+			get quiet() {
+				return quiet;
+			},
 			get el() {
 				return inside()?.washBox?.() ?? wrapper;
 			}
@@ -426,6 +435,9 @@
 	 *  them where they are, any other's under this one. */
 	const nestedReview = $derived(reviewed.nested);
 
+	/** A bibliography with nothing wrong in it and no change proposed draws nothing on the page. */
+	const quiet = $derived(opensAway && !diagnostics?.length && !proposed);
+
 	const reportFocus = $derived(
 		field.control === 'prose'
 			? undefined
@@ -446,7 +458,7 @@
 	]}
 	data-tail={tail}
 >
-	{#if !ownsLabel && !headed}
+	{#if !ownsLabel && !headed && !quiet}
 		<FieldLabel
 			label={heading?.label ?? label}
 			over={heading ? { kind: heading.kind } : opensAway ? {} : undefined}
@@ -634,6 +646,7 @@
 					{label}
 					id={domIds.control}
 					{describedBy}
+					{quiet}
 					{diagnostics}
 					onCommit={answerOrCommit}
 				/>

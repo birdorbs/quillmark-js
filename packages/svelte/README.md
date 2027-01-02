@@ -172,9 +172,9 @@ When several people edit, undo takes back only what this writer did. Report each
 
 ## Papers
 
-A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert a figure, an equation or a footnote and `@` to point at a work in the bibliography or at a figure, table, equation or heading in any card, or at a card that prints its title, and never types a label.
+A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert a figure, an equation, a footnote or a reference and `@` to point at a work in the bibliography or at a figure, table, equation or heading in any card, or at a card that prints its title, and never types a label.
 
-Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill declares `document.bibliography`, which the editor draws as a **References** button that opens the list, and ends with **New reference**, which adds a work and cites it. `/` offers an image when you pass `attachments`.
+Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill declares `document.bibliography`, and ends with **New reference**, which opens the list, adds a work and cites it. **Reference** in the `/` menu opens the same menu. A press on a citation offers **Edit source**, which opens the list on that work. The page draws a **References** button only while a work has a problem. `/` offers an image when you pass `attachments`.
 
 ## Customizing
 

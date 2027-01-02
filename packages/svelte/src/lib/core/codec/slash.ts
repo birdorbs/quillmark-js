@@ -32,6 +32,7 @@ import { choosesPictures, choosePicture } from './images.js';
 import { openAtom } from './inline-atoms.js';
 import { ISLAND_SLOT, mintIslandId } from './islands.js';
 import { takesLink } from './link-paste.js';
+import { refHost } from './refs.js';
 import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
 import {
@@ -78,7 +79,8 @@ const SLASH_NAMES: Record<string, string> = {
 	image: 'Image',
 	link: 'Link',
 	equation: 'Equation',
-	footnote: 'Footnote'
+	footnote: 'Footnote',
+	reference: 'Reference'
 };
 
 /** The package's English, beside the surface that draws it; the visual `strings` set extends it. */
@@ -106,7 +108,8 @@ export function slashItems(state: EditorState): string[] {
 /** What else a writer types for a command, beside its token and its name. */
 const ALSO: Record<string, readonly string[]> = {
 	image: ['figure', 'picture'],
-	equation: ['math', 'inline']
+	equation: ['math', 'inline'],
+	reference: ['citation', 'cite', 'source', 'bibliography']
 };
 
 /**
@@ -334,6 +337,16 @@ const addLink: Command = (state, dispatch) => {
 	return true;
 };
 
+/** The `@` menu, where a document has works to cite: an `@` typed for the writer, which opens it as
+ *  one they typed does. */
+const refer: Command = (state, dispatch) => {
+	const { $from, empty } = state.selection;
+	if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
+	if (!refHost(state)?.scope().bibliography) return false;
+	dispatch?.(state.tr.insertText('@'));
+	return true;
+};
+
 /**
  * What each command does, keyed by the name the chrome draws and a pick sends back. This table is
  * the vocabulary (§`slashItems`), in menu order, under the words a writer has (`list`,
@@ -354,5 +367,6 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	image: insertImage,
 	link: addLink,
 	equation: insertEquation,
-	footnote: insertFootnote
+	footnote: insertFootnote,
+	reference: refer
 };

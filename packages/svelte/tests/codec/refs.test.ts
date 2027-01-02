@@ -40,14 +40,17 @@ function body(markdown: string, source: string | null = BIB): Leaf {
 	let menu: RefMenuState | undefined;
 	let add: ((key: string) => void) | undefined;
 	let scope: RefScope =
-		source === null ? {} : { bibliography: { source, open: (added) => void (add = added) } };
+		source === null
+			? {}
+			: { bibliography: { source, open: (added) => void (add = added), edit: () => {} } };
 	const field = createField({
 		doc,
 		quill: quill(),
 		addr: {},
 		container: mount(),
 		refs: () => scope,
-		onRefs: (next) => (menu = next)
+		onRefs: (next) => (menu = next),
+		onSlash: () => {}
 	});
 	const view = viewOf(field);
 	view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
@@ -267,7 +270,7 @@ describe('a reference draws', () => {
 		]);
 		leaf.view.dispatch(leaf.view.state.tr.insertText('ing', 5));
 		leaf.rescope({
-			bibliography: { source: BIB.replace('2017', '2018'), open: () => {} }
+			bibliography: { source: BIB.replace('2017', '2018'), open: () => {}, edit: () => {} }
 		});
 		const now = [
 			'Section: Working',
@@ -321,6 +324,25 @@ describe('the panel of a reference to one thing', () => {
 			leaf.destroy();
 		}
 	);
+});
+
+describe('Reference in the `/` menu', () => {
+	it('opens the `@` menu where the document has works to cite', () => {
+		const leaf = body('See x');
+		type(leaf.view, ' /ref');
+		press(leaf.view, 'Enter');
+		expect(leaf.view.state.doc.textContent).toBe('See x @');
+		expect(leaf.names()).toContain('Vaswani et al., 2017');
+		leaf.destroy();
+	});
+
+	it('is not offered where it has none', () => {
+		const leaf = body('See x', null);
+		type(leaf.view, ' /ref');
+		press(leaf.view, 'Enter');
+		expect(leaf.view.state.doc.textContent).not.toContain('@');
+		leaf.destroy();
+	});
 });
 
 describe('a reference typed out', () => {

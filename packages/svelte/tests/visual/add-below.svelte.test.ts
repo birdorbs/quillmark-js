@@ -56,8 +56,8 @@ schema:
 `);
 		const doc = paper.seedDocument();
 		doc.setBibliography('@book{roe, title = {Kerning}}');
-		const { target } = mountEditor(paper, doc);
-		target.querySelector<HTMLElement>('.qm-bib-button')!.click();
+		const { target, editor } = mountEditor(paper, doc);
+		await editor.focusField('document.bibliography');
 		await settle();
 		expectBelow(target, S.bibliographyLabel);
 	});
