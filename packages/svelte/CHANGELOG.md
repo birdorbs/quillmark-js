@@ -43,7 +43,7 @@
 - **A proposal in a table is a flat tint.** A cell a proposal changes takes the tint over the whole cell and a row it adds is one band of it, where each cell held a tinted, dashed box of its own. A cell the proposal leaves empty in a row it adds shows nothing.
 - **A record a proposal adds to a list opens.** Its summary opens onto the record it would add, to read and not to write, where a press only selected it.
 - **`proposalsBetween` returns `moved`**, the cards the answer moved among those it kept, each by where it stood and the card it now follows. The editor draws no move, so tell the writer or write it with `moveCard`.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `arrayRowMenu`, `cardMenu`, `tableAddAbove`, `tableAddBelow`, `tableAddLeft`, `tableAddRight`, `tableDeleteLine`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `arrayRowMenu`, `cardMenu`, `tableAddAbove`, `tableAddBelow`, `tableAddLeft`, `tableAddRight`, `tableDeleteLine`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
 
 ### Changed
 
@@ -79,7 +79,7 @@
 - **The link prompt refuses what is no address.** A word or two, or an address with a space in its host, keeps the prompt open under "Check the address." The words being linked stay tinted while it is up.
 - **A cited work is a "reference" in every sentence of the References form**, and a card the quill does not have is called a section of the template, with a message that says nothing is lost.
 - **A picture with no width set reads "Automatic".**
-- **The `+` on the line between two cards is gone**, with a mouse and on a touch screen. A card is added from the buttons past the last one and moved up from its menu, or started with a `#` typed in a text. `insertCard` still takes a place.
+- **The line between two cards starts one there**, by a press anywhere along it with a mouse, where a `+` on it did. A `#` shows at its middle under the pointer or the keyboard's focus, and on a touch screen under the card last tapped into. With several kinds of card it opens a menu of them.
 - **A drag handle's tip says "Drag to move"** ahead of its keys.
 - **An added checklist item's remove button waits for the pointer or the focus**. It stays drawn on a touch screen.
 - **The tips card closes from any tip.** Its close button stood only on the last.

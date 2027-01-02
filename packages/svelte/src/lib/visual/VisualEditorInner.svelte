@@ -175,6 +175,7 @@
 	import { setPaper } from './paper.js';
 	import { labelledIn, targetsAround, type Holding } from './targets.js';
 	import Card from './Card.svelte';
+	import CardRule from './CardRule.svelte';
 	import TipsCard from './TipsCard.svelte';
 	import { holdStill } from './hold.js';
 	import UndoToast from './UndoToast.svelte';
@@ -1408,14 +1409,14 @@
 		const place = placeOf(target);
 		if (place && !place.contains(from)) pickNear(target);
 	}
-	/** The card last pressed or focused in, whose controls show where no pointer hovers
-	 *  (`CardControls`). It outlives the focus, which goes with a phone's keyboard. */
+	/** The card last pressed or focused in, whose menu and the sign on the rule under it
+	 *  show where no pointer hovers (`CardControls`, `CardRule`). It outlives the focus, which goes with a phone's keyboard. */
 	let currentCard = $state<CardId | undefined>(undefined);
 	function onEnterCard(e: Event): void {
 		const card = e.target instanceof Element ? e.target.closest('.qm-card') : null;
 		if (!card) return;
 		const at = slotEls.findIndex((slot) => slot?.contains(card));
-		currentCard = model.cards[at]?.id;
+		currentCard = at < 0 ? 'document' : model.cards[at]?.id;
 	}
 	/** The focus left the editor: the reader is no longer writing in it. */
 	function onLeave(e: FocusEvent): void {
@@ -2315,6 +2316,11 @@
 			? { ...standing, document: drafted(standing.document), cards: standing.cards.map(drafted) }
 			: standing
 	);
+
+	/** A `#` typed in a text starts a card, there being a text a document can hold. */
+	const typable = $derived(model.document.hasBody || offered.some((k) => k.body));
+	/** What marks a control that adds a card. */
+	const addSign = $derived(typable ? '#' : '+');
 	/** The document's body ends the page: a quill with no kinds stands no add under it. */
 	const bodyLast = $derived(
 		model.document.hasBody && !kinds.length && !model.cards.length && !model.tips.length
@@ -3177,7 +3183,12 @@
 			in:slot
 			out:slot
 		>
-			<div class="qm-card-rule"></div>
+			<CardRule
+				kinds={offered}
+				sign={addSign}
+				current={currentCard === (i ? model.cards[i - 1]!.id : 'document')}
+				onAdd={(kind) => addCard(i, kind, true)}
+			/>
 			<!-- A removal's mark wraps the whole card it would take out, so the answer card
 			 stands under the card and not on it. A step lands the focus on it, out of the Tab
 			 walk. -->
@@ -3215,7 +3226,7 @@
 	{/each}
 	{@render cardsAdded('end')}
 	{#if kinds.length}
-		<div class="qm-card-rule"></div>
+		<CardRule />
 		{@render adds()}
 	{/if}
 	<ReviewCard
@@ -3301,17 +3312,15 @@
  for these rather than finds them by position. The `#` and the tip say how one starts from the
  keyboard, where a document has a body to type it in. -->
 {#snippet adds()}
-	{@const typed = model.document.hasBody || offered.some((k) => k.body)}
 	<div class="qm-add-kinds">
-		{#each kinds as k (k)}
-			{@const kind = kindTitle(schemaOf(quill)[k], k)}
+		{#each offered as { id, name } (id)}
 			<button
 				type="button"
 				class="qm-add-kind qm-add-affordance qm-focus-ring"
-				aria-label={merged.addCard(kind)}
-				data-qm-tip={typed ? merged.addCardTyped : undefined}
+				aria-label={merged.addCard(name)}
+				data-qm-tip={typable ? merged.addCardTyped : undefined}
 				onmousedown={(e) => e.preventDefault()}
-				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '#' : '+'} {kind}</button
+				onclick={() => addCard(model.cards.length, id, true)}>{addSign} {name}</button
 			>
 		{/each}
 	</div>
@@ -3644,20 +3653,7 @@
 			outline: var(--_qm-border-width) solid CanvasText;
 		}
 	}
-	/* The rule runs to the page's edges, past the column, drawn as an outset of nothing so it
-	 adds no width to scroll. */
-	.qm-card-rule {
-		position: relative;
-	}
-	.qm-card-rule::before {
-		content: '';
-		position: absolute;
-		inset-inline: 0;
-		inset-block-start: calc(50% - var(--_qm-border-width) / 2);
-		height: var(--_qm-border-width);
-		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
-	}
-	.qm-card-slot > .qm-card-rule {
+	.qm-card-slot > :global(.qm-card-rule) {
 		margin-block-end: var(--_qm-space);
 	}
 	/* No rule runs under these: a rule starts a card, and here there is none yet. */
@@ -3680,11 +3676,5 @@
 		line-height: var(--_qm-leading-tight);
 		text-align: start;
 		overflow-wrap: anywhere;
-	}
-	@media (forced-colors: active) {
-		.qm-card-rule::before {
-			border-image: none;
-			background: CanvasText;
-		}
 	}
 </style>

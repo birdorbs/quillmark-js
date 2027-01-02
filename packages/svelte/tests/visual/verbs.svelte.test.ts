@@ -360,6 +360,25 @@ describe('a card the add strip makes', () => {
 	});
 });
 
+describe('the rule between two cards', () => {
+	it('starts a card of the kind picked there, and lands in it', async () => {
+		const { target } = mountEditor(q, twoSections(q));
+		const [above, below] = slots(target);
+		below.querySelector<HTMLButtonElement>('.qm-card-rule-btn')!.click();
+		flushSync();
+		const kind = humanize('section');
+		[...document.querySelectorAll<HTMLElement>('.qm-card-rule-menu [role="menuitem"]')]
+			.find((el) => el.textContent === kind)!
+			.click();
+		flushSync();
+
+		const now = slots(target);
+		expect(now).toHaveLength(3);
+		expect([now[0], now[2]]).toEqual([above, below]);
+		await vi.waitFor(() => expect(now[1].contains(document.activeElement)).toBe(true));
+	});
+});
+
 // A wash on its own marks a change that arrived from elsewhere, so the verb moves nothing.
 describe('washField', () => {
 	it('washes the field and leaves the caret where it was', async () => {
