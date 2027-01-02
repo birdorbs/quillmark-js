@@ -175,6 +175,7 @@
 	import { setPaper } from './paper.js';
 	import { labelledIn, targetsAround, type Holding } from './targets.js';
 	import Card from './Card.svelte';
+	import CardRule from './CardRule.svelte';
 	import TipsCard from './TipsCard.svelte';
 	import { holdStill } from './hold.js';
 	import UndoToast from './UndoToast.svelte';
@@ -1410,14 +1411,14 @@
 		const place = placeOf(target);
 		if (place && !place.contains(from)) pickNear(target);
 	}
-	/** The card last pressed or focused in, whose controls show where no pointer hovers
+	/** The card last pressed or focused in, whose menu shows where no pointer hovers
 	 *  (`CardControls`). It outlives the focus, which goes with a phone's keyboard. */
 	let currentCard = $state<CardId | undefined>(undefined);
 	function onEnterCard(e: Event): void {
 		const card = e.target instanceof Element ? e.target.closest('.qm-card') : null;
 		if (!card) return;
 		const at = slotEls.findIndex((slot) => slot?.contains(card));
-		currentCard = model.cards[at]?.id;
+		currentCard = at < 0 ? 'document' : model.cards[at]?.id;
 	}
 	/** The focus left the editor: the reader is no longer writing in it. */
 	function onLeave(e: FocusEvent): void {
@@ -2069,12 +2070,12 @@
 			if (draft.card === id && gone(draft.name)) drafts.delete(key);
 	}
 	/** Hand the focus a removed card held to the title of the card before it, else the
-	 *  one that took its place, else the strip that adds one: a focused node the flush
+	 *  one that took its place, else the rule that adds one: a focused node the flush
 	 *  drops leaves the focus on the page's body, and the keyboard's place with it. */
 	async function focusAfterRemove(at: number): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
 		if (cardIds.length) cardRefs[Math.max(at - 1, 0)]?.focusHeader();
-		else rootEl?.querySelector<HTMLElement>('.qm-add-kind')?.focus();
+		else rootEl?.querySelector<HTMLElement>('.qm-card-rule-btn')?.focus();
 	}
 	/** Write card `id` as a `kind`, its values and its `$id` its own still. Two cards cannot hold one
 	 *  `$id` at once, so the original goes first and comes back where `insertCard` refuses: it
@@ -2317,6 +2318,11 @@
 			? { ...standing, document: drafted(standing.document), cards: standing.cards.map(drafted) }
 			: standing
 	);
+
+	/** A `#` typed in a text starts a card, there being a text a document can hold. */
+	const typable = $derived(model.document.hasBody || offered.some((k) => k.body));
+	/** What marks a control that adds a card. */
+	const addSign = $derived(typable ? '#' : '+');
 	/** The document's body ends the page: a quill with no kinds stands no add under it. */
 	const bodyLast = $derived(
 		model.document.hasBody && !kinds.length && !model.cards.length && !model.tips.length
@@ -3180,7 +3186,7 @@
 			in:slot
 			out:slot
 		>
-			<div class="qm-card-rule"></div>
+			<CardRule kinds={offered} sign={addSign} onAdd={(kind) => addCard(i, kind, true)} />
 			<!-- A removal's mark wraps the whole card it would take out, so the answer card
 			 stands under the card and not on it. A step lands the focus on it, out of the Tab
 			 walk. -->
@@ -3218,8 +3224,12 @@
 	{/each}
 	{@render cardsAdded('end')}
 	{#if kinds.length}
-		<div class="qm-card-rule"></div>
-		{@render adds()}
+		<CardRule
+			kinds={offered}
+			sign={addSign}
+			standing
+			onAdd={(kind) => addCard(model.cards.length, kind, true)}
+		/>
 	{/if}
 	<ReviewCard
 		bind:this={answerCard}
@@ -3298,26 +3308,6 @@
 			{/each}
 		</div>
 	{/if}
-{/snippet}
-
-<!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
- for these rather than finds them by position. The tip says how one starts from the keyboard, where
- a document has a body to type it in. -->
-{#snippet adds()}
-	{@const typed = model.document.hasBody || offered.some((k) => k.body)}
-	<div class="qm-add-kinds">
-		{#each kinds as k (k)}
-			{@const kind = kindTitle(schemaOf(quill)[k], k)}
-			<button
-				type="button"
-				class="qm-add-kind qm-add-affordance qm-focus-ring"
-				aria-label={merged.addCard(kind)}
-				data-qm-tip={typed ? merged.addCardTyped : undefined}
-				onmousedown={(e) => e.preventDefault()}
-				onclick={() => addCard(model.cards.length, k, true)}>+ {kind}</button
-			>
-		{/each}
-	</div>
 {/snippet}
 
 <style>
@@ -3647,47 +3637,7 @@
 			outline: var(--_qm-border-width) solid CanvasText;
 		}
 	}
-	/* The rule runs to the page's edges, past the column, drawn as an outset of nothing so it
-	 adds no width to scroll. */
-	.qm-card-rule {
-		position: relative;
-	}
-	.qm-card-rule::before {
-		content: '';
-		position: absolute;
-		inset-inline: 0;
-		inset-block-start: calc(50% - var(--_qm-border-width) / 2);
-		height: var(--_qm-border-width);
-		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
-	}
-	.qm-card-slot > .qm-card-rule {
+	.qm-card-slot > :global(.qm-card-rule) {
 		margin-block-end: var(--_qm-space);
-	}
-	/* No rule runs under these: a rule starts a card, and here there is none yet. */
-	/* Words with no outline, their first on the column's edge, each as tall as a shut section's
-	 pill or as a target where that is taller. */
-	.qm-add-kinds {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--_qm-space-2) var(--_qm-space-3);
-		margin-inline-start: calc(-1 * var(--_qm-space));
-	}
-	.qm-add-kind {
-		display: inline-flex;
-		align-items: center;
-		max-width: 100%;
-		min-height: max(var(--_qm-tap-min), calc(var(--_qm-space) * 7));
-		padding: var(--_qm-space);
-		font-size: var(--_qm-text-label);
-		font-weight: var(--_qm-weight-mid);
-		line-height: var(--_qm-leading-tight);
-		text-align: start;
-		overflow-wrap: anywhere;
-	}
-	@media (forced-colors: active) {
-		.qm-card-rule::before {
-			border-image: none;
-			background: CanvasText;
-		}
 	}
 </style>
