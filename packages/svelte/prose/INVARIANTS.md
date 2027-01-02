@@ -54,7 +54,7 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A pane scrolls down and never sideways.** The page is as wide as its pane, so nothing stands off to the side to be reached, and what is wider than the column, as a table is, scrolls in a box of its own that ends inside the pane. The pane takes no sideways bounce either, `overscroll-behavior` being `none` on that axis, while a scroll past its top or bottom goes on to the page around it, and hides what passes its edge, so a construct that can grow wide brings its own scroller. Rejected: `overflow: auto` on both axes, under which a focus ring's reach or a table's padding let a finger drag the whole form off its labels and leave it there.
 
-**A field is narrow only where another shares its row.** One with no neighbour takes the row whatever its type, in a card and in a record alike. Rejected: a width per type, which left an empty half that read as a missing field and drew two pickers in a column at two widths.
+**A field is narrow only where another shares its row.** One with no neighbour takes the row whatever its type, in a card and in a record alike, and none shares one too narrow to draw its control whole, a date with its Today being the widest. Rejected: a width per type, which left an empty half that read as a missing field and drew two pickers in a column at two widths.
 
 ## The boundary
 

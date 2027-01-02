@@ -71,7 +71,7 @@
 - **A checklist opens a line for a new item when "+ Add" is pressed**, where one always stood in its box. The line closes once the item is added, and has a remove button.
 - **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
 - **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
-- **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one. It put an empty row in under the one it was pressed in.
+- **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one, starting in its first column. It put an empty row in under the one it was pressed in.
 - **Tab in a form's table goes from cell to cell and row to row**, and never to a button between them. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row, as it does in a list of numbers, dates or choices.
 - **A removed row is named by its own words**, `“Logo suite” deleted`, where the notice gave the list's name and a number.
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
@@ -111,7 +111,8 @@
 - **A click on the blank page under a document's text puts the caret at its end**, where the quill has no cards to add.
 - **Words typed into a title the page does not print stay gray.** They turned black and bold, as a printed title is.
 - **A table in a body is as wide as its words.** Its columns no longer shrink to their longest word. Past the text's width the cells wrap, and what still doesn't fit scrolls.
-- **On a phone, Today is a word and not a calendar icon**, and it is left out where a date has no room for it.
+- **On a phone, Today is a word and not a calendar icon.**
+- **Fields share a row only where each has room for a date and its Today.** In a column under 22rem, as on a small phone, every field has its own row.
 - **What is wrong with a table's cell is said under its whole row**, by the name of its column. In the cell it widened the column, which pushed a row's other cells off a phone's screen.
 - **Undo takes back a number a table's cell refused** once the caret is in another cell, where it did nothing.
 - **On a phone, the message of a section the template does not have shows whole.** The section's name covered half its first line.

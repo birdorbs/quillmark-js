@@ -49,7 +49,7 @@
  the handle.
 
  Keys carry the list without the mouse. In a table Enter goes down the column, and from the
- last row to a new one. In a list Enter inserts a sibling below and takes the
+ last row to the first cell of a new one. In a list Enter inserts a sibling below and takes the
  caret there, and short of a prose line's end splits the line there, as a bulleted list
  does, and on a blank line does nothing; a paste of several lines into a prose row opens a row per line; Backspace at a
  prose line's start joins it onto the line above and Delete at its end joins the next
@@ -664,17 +664,16 @@
 		copy[k] = next === undefined ? emptyElement() : next;
 		onCommit(copy);
 	}
-	/** Insert an empty element after `k` (`-1` prepends) and take focus to it: into
-	 *  `column` where the gesture came from a table cell, so Enter keeps its column. A
+	/** Insert an empty element after `k` (`-1` prepends) and take focus to it. A
 	 *  no-op at the cap: no editor gesture commits an element past `max:`. */
-	function insertAfter(k: number, column?: string): void {
+	function insertAfter(k: number): void {
 		if (atCap) return;
-		if (waits && k === ids.length - 1) return stand(column);
+		if (waits && k === ids.length - 1) return stand();
 		const id = insertAt(k + 1, emptyElement());
 		// A row added is a row to fill in, so an object element arrives open: landing on
 		// a collapsed empty summary would make adding one a two-press gesture.
 		if (control === 'object' && !table) open.add(id);
-		void focusAfterFlush(id, column);
+		void focusAfterFlush(id);
 	}
 	/** Element `k` as `row` and `below` as new elements after it, one commit: a paste or
 	 *  a drop of several lines into a row, each line past the first a row as Enter would
@@ -726,19 +725,20 @@
 		focusRow(ids[k + 1]);
 		rowEls[ids[k + 1]]?.querySelector('input')?.select();
 	}
-	/** Enter in a table's cell goes down its column, and past the last row to a new one. */
+	/** Enter in a table's cell goes down its column, and past the last row to the first cell of
+	 *  a new one, which is filled from there. */
 	function cellEntered(k: number, column: string): void {
-		if (k < rowIds.length - 1) return void cellEls[rowIds[k + 1]]?.focusPath([column]);
+		if (k < ids.length - 1) return void cellEls[ids[k + 1]]?.focusPath([column]);
 		// Nothing follows a row that is not an element yet.
-		if (k < ids.length) insertAfter(k, column);
+		if (k < ids.length) insertAfter(k);
 	}
 	function add(): void {
 		insertAfter(ids.length - 1);
 	}
 	/** Open the standing row after the last element and take the focus to it. */
-	function stand(column?: string): void {
+	function stand(): void {
 		adding = true;
-		void focusAfterFlush(standingId, column);
+		void focusAfterFlush(standingId);
 	}
 	// Undo from the waiting row takes the row back first, being the last thing asked for.
 	$effect(() => {
