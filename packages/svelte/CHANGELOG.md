@@ -79,7 +79,7 @@
 - **The link prompt refuses what is no address.** A word or two, or an address with a space in its host, keeps the prompt open under "Check the address." The words being linked stay tinted while it is up.
 - **A cited work is a "reference" in every sentence of the References form**, and a card the quill does not have is called a section of the template, with a message that says nothing is lost.
 - **A picture with no width set reads "Automatic".**
-- **The line between two cards starts one there**, by a press anywhere along it with a mouse, where a `+` on it did. A `#` shows at its middle under the pointer or the keyboard's focus, and on a touch screen under the card last tapped into. With several kinds of card it opens a menu of them.
+- **The line between two cards starts one there**, by a press anywhere along it, where a `+` on it did. A `#` shows at its middle under the pointer or the keyboard's focus, and while its menu is open. With several kinds of card it opens a menu of them.
 - **A drag handle's tip says "Drag to move"** ahead of its keys.
 - **An added checklist item's remove button waits for the pointer or the focus**. It stays drawn on a touch screen.
 - **The tips card closes from any tip.** Its close button stood only on the last.

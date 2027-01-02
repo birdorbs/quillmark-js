@@ -12,12 +12,9 @@
 		kinds?: readonly { id: string; name: string }[];
 		/** What the line shows at its middle. */
 		sign?: string;
-		/** The card above is the one last tapped into, which shows the sign where no pointer
-		 *  hovers. */
-		current?: boolean;
 		onAdd?: (kind: string) => void;
 	}
-	let { kinds = [], sign, current = false, onAdd }: Props = $props();
+	let { kinds = [], sign, onAdd }: Props = $props();
 
 	const t = wording();
 	let rule = $state<HTMLElement>();
@@ -26,7 +23,7 @@
 	let landed = false;
 </script>
 
-<div class={['qm-card-rule', { current }]} bind:this={rule}>
+<div class="qm-card-rule" bind:this={rule}>
 	{#if kinds.length === 1}
 		<button
 			type="button"
@@ -129,7 +126,7 @@
 		outline: var(--_qm-ring);
 		outline-offset: calc(-1 * var(--_qm-ring-width));
 	}
-	.qm-card-rule:has(:global(.qm-card-rule-btn:is(:focus-visible, [data-state='open']))) {
+	.qm-card-rule:has(:global(.qm-card-rule-btn:is(:active, :focus-visible, [data-state='open']))) {
 		--_line: var(--_qm-ink-label);
 	}
 	.qm-card-rule-menu {
@@ -138,29 +135,22 @@
 		box-sizing: border-box;
 		overflow-y: auto;
 	}
+	.qm-card-rule
+		:global(.qm-card-rule-btn:not(:active, :focus-visible, [data-state='open']) > span) {
+		opacity: 0;
+	}
 	@media (hover: hover) {
 		.qm-card-rule:has(:global(.qm-card-rule-btn:hover)) {
 			--_line: var(--_qm-ink-label);
 		}
-		.qm-card-rule
-			:global(.qm-card-rule-btn:not(:hover, :focus-visible, [data-state='open']) > span) {
-			opacity: 0;
+		.qm-card-rule :global(.qm-card-rule-btn:hover > span) {
+			opacity: 1;
 		}
 	}
-	/* Under a finger the sign alone is the target, the line's ends being next to what stands over and
-	 under them, and one not showing lets the tap through. */
-	@media (hover: none) {
+	/* A finger's reach, short of the next card's title. */
+	@media (pointer: coarse) {
 		.qm-card-rule :global(.qm-card-rule-btn) {
-			inset-inline: calc(50% - var(--_qm-tap-min) / 2);
-			color: var(--_qm-ink-label);
-		}
-		.qm-card-rule:not(.current)
-			:global(.qm-card-rule-btn:not(:focus-visible, [data-state='open'])) {
-			pointer-events: none;
-		}
-		.qm-card-rule:not(.current)
-			:global(.qm-card-rule-btn:not(:focus-visible, [data-state='open']) > span) {
-			opacity: 0;
+			clip-path: inset(0 0 calc(var(--_qm-tap-min) / 2 - var(--_qm-space-3) - var(--_qm-space)));
 		}
 	}
 	@media (forced-colors: active) {
