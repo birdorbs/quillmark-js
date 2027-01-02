@@ -141,14 +141,14 @@ describe('the format bar’s key', () => {
 
 	it('shows its second row on a press of its last button, and walks into it', async () => {
 		await entered();
-		const { formatMore, formatStrikethrough } = DEFAULT_VISUAL_STRINGS;
+		const { formatMore, formatCode } = DEFAULT_VISUAL_STRINGS;
 		const more = named(formatMore)!;
-		expect(named(formatStrikethrough)).toBeNull();
+		expect(named(formatCode)).toBeNull();
 		more.click();
 		flushSync();
 		more.focus();
 		press(more, 'Tab');
-		expect(document.activeElement).toBe(named(formatStrikethrough));
+		expect(document.activeElement).toBe(named(formatCode));
 	});
 
 	it('says what the selected lines are, and sets them', async () => {
