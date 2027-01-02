@@ -3186,7 +3186,12 @@
 			in:slot
 			out:slot
 		>
-			<CardRule kinds={offered} sign={addSign} onAdd={(kind) => addCard(i, kind, true)} />
+			<CardRule
+				kinds={offered}
+				sign={addSign}
+				after={currentCard === (i ? model.cards[i - 1]!.id : 'document')}
+				onAdd={(kind) => addCard(i, kind, true)}
+			/>
 			<!-- A removal's mark wraps the whole card it would take out, so the answer card
 			 stands under the card and not on it. A step lands the focus on it, out of the Tab
 			 walk. -->
