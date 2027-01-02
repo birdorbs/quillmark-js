@@ -96,7 +96,7 @@
 -->
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
-	import { keycap, wording } from './strings.js';
+	import { wording } from './strings.js';
 	import { answerDraft, isRestoring, saysRemoved } from './undo.svelte.js';
 
 	// The surface's words, ambient from the editor root; the package's English
@@ -146,6 +146,7 @@
 	import { reorder, reorderArm } from './motion.js';
 	import { rowDrag } from './rowdrag.svelte.js';
 	import Icon from './icons/Icon.svelte';
+	import LineHandle from './LineHandle.svelte';
 	import TextField from './TextField.svelte';
 	import NumberField from './NumberField.svelte';
 	import EnumField from './EnumField.svelte';
@@ -1671,30 +1672,17 @@
 			</div>
 		{/if}
 		{#if handled >= 0}
-			<!-- Out of the tab order: the row's keys move it and remove it from wherever the focus is in it. -->
-			<button
-				type="button"
-				class={['qm-line-handle', { lifted: drag.lifted(handled), open: menuRow !== undefined }]}
-				tabindex="-1"
-				aria-haspopup="true"
-				aria-label={rowAction(t.strings.arrayRowMenu, handled)}
-				data-qm-tip={ids.length > 1 && handled < ids.length ? t.strings.arrayMove : undefined}
-				data-qm-tip-keys={ids.length > 1 && handled < ids.length ? keycap('Alt-↑/↓') : undefined}
-				style:inset-block-start={`${handleTop}px`}
-				bind:this={handleEl}
-				onmousedown={(e) => e.preventDefault()}
-				onpointerdown={(e) => {
-					if (ids.length > 1 && handled < ids.length) drag.down(e, handled);
-				}}
-				onpointermove={(e) => {
-					drag.move(e);
-					if (drag.lifted(handled)) menu?.close();
-				}}
-				onpointerup={drag.up}
-				onpointercancel={drag.up}
-				onlostpointercapture={drag.up}
-				onclick={() => pressHandle(handled)}><Icon name="grip-vertical" /></button
-			>
+			<LineHandle
+				bind:el={handleEl}
+				{drag}
+				k={handled}
+				label={rowAction(t.strings.arrayRowMenu, handled)}
+				movable={ids.length > 1 && handled < ids.length}
+				open={menuRow !== undefined}
+				top={handleTop}
+				onpress={() => pressHandle(handled)}
+				onlift={() => menu?.close()}
+			/>
 		{/if}
 	</div>
 	{#if !onStanding}
@@ -1928,50 +1916,6 @@
 		 over the whole list (`focusPath`): the row draws no box of its own, so the
 		 radius it lends the wash is the one its element's box draws. */
 		border-radius: var(--_qm-radius-inner);
-	}
-	/* The handle: six dots just clear of the box, beside the first line of the row it is for, as
-	 a grip stands beside its line in a text's table (prose.css §"The grips"). An open section's
-	 line leaves it less room (`Card.svelte` §`.qm-group-panel-inner`). A finger's target reaches
-	 on over the row's own pad. */
-	.qm-line-handle {
-		position: absolute;
-		inset-inline-end: 100%;
-		z-index: 4;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: var(--_handle-room, var(--_qm-space-4));
-		height: max(var(--_qm-box-line), var(--_qm-tap-min));
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--_qm-ink-label);
-		cursor: grab;
-		touch-action: none;
-		-webkit-touch-callout: none;
-	}
-	.qm-line-handle:is(.open, .lifted) {
-		color: var(--_qm-accent);
-	}
-	.qm-line-handle.lifted {
-		cursor: grabbing;
-	}
-	.qm-line-handle > :global(svg) {
-		flex: none;
-		width: var(--_qm-glyph-control);
-		height: var(--_qm-glyph-control);
-	}
-	@media (pointer: coarse) {
-		.qm-line-handle > :global(svg) {
-			width: var(--_qm-space-4);
-			height: var(--_qm-space-4);
-		}
-		.qm-line-handle::before {
-			content: '';
-			position: absolute;
-			inset-block: 0;
-			inset-inline: calc(-1 * var(--_qm-space-2)) calc(-1 * var(--_qm-space-3));
-		}
 	}
 	/* The row the menu is about takes the accent held, a record on its summary alone. */
 	.qm-array-row.held:not(.qm-element),

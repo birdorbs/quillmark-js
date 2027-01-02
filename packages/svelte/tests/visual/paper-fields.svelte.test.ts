@@ -117,6 +117,16 @@ describe('a bibliography', () => {
 		};
 	}
 
+	/** Delete a row by its dots' menu. */
+	async function removeRow(scope: HTMLElement, k: number): Promise<void> {
+		const row = scope.querySelectorAll<HTMLElement>('.qm-bib-row')[k]!;
+		row.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await tick();
+		row.querySelector<HTMLElement>('.qm-line-handle')!.click();
+		document.querySelector<HTMLElement>('.qm-line-menu-item')!.click();
+		await tick();
+	}
+
 	const side = (scope: HTMLElement, name: string) =>
 		[...scope.querySelectorAll<HTMLButtonElement>('[aria-pressed]')].find(
 			(b) => b.textContent!.trim() === name
@@ -141,7 +151,7 @@ describe('a bibliography', () => {
 	});
 
 	it('edits and removes one work, and leaves the rest of the source as it was', async () => {
-		const { scope, stored, names, button } = open(`${NOTES}${ROE}\n\n${DOE}`);
+		const { scope, stored, names } = open(`${NOTES}${ROE}\n\n${DOE}`);
 		scope.querySelectorAll<HTMLElement>('.qm-bib-summary')[0]!.click();
 		await tick();
 		await turn(scope);
@@ -153,9 +163,19 @@ describe('a bibliography', () => {
 		await tick();
 		expect(names()[0]).toBe('Roe On Edges');
 		expect(stored()).toBe(`${NOTES}${ROE.replace('Lines', 'Edges')}\n\n${DOE}`);
-		button(S.arrayRowAction(S.arrayRemove, 'Roe')).click();
+		await removeRow(scope, 0);
 		await settle();
 		expect(stored()).toBe(`${NOTES}${DOE}`);
+	});
+
+	it('moves a work over what stands between two, which keeps its place', async () => {
+		const { scope, stored } = open(`${ROE}\n\n% kept\n${DOE}\n`);
+		const first = scope.querySelector<HTMLElement>('.qm-bib-summary')!;
+		first.focus();
+		press(first, 'ArrowDown', { altKey: true });
+		await settle();
+		expect(stored()).toBe(`${DOE}\n\n% kept\n${ROE}\n`);
+		expect(document.activeElement).toBe(first);
 	});
 
 	const rowAt = (scope: HTMLElement, k: number) =>
@@ -185,8 +205,8 @@ describe('a bibliography', () => {
 	});
 
 	it('puts a removed work back once a later edit is taken back', async () => {
-		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}`);
-		button(S.arrayRowAction(S.arrayRemove, 'Roe')).click();
+		const { scope, stored, names } = open(`${ROE}\n\n${DOE}`);
+		await removeRow(scope, 0);
 		await settle();
 		rowAt(scope, 0).click();
 		await tick();
@@ -202,7 +222,7 @@ describe('a bibliography', () => {
 	});
 
 	it('keeps the row of a work whose text is broken or cleared', async () => {
-		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}\n`);
+		const { scope, stored, names } = open(`${ROE}\n\n${DOE}\n`);
 		rowAt(scope, 0).click();
 		await tick();
 		await turn(scope);
@@ -214,7 +234,7 @@ describe('a bibliography', () => {
 		(source(scope) as unknown as HTMLElement).dispatchEvent(new Event('blur'));
 		await tick();
 		expect(names()).toEqual(['roe', 'Two']);
-		button(S.arrayRowAction(S.arrayRemove, 'Two')).click();
+		await removeRow(scope, 1);
 		await settle();
 		expect(names()).toEqual(['roe']);
 		const text = source(scope);
@@ -235,7 +255,7 @@ describe('a bibliography', () => {
 		await settle();
 		const scope = field(target, S.bibliographyLabel);
 		line(scope).click();
-		scope.querySelector<HTMLElement>('.qm-bib-remove')!.click();
+		await removeRow(scope, 0);
 		await settle();
 		expect(doc.bibliography).toBe(DOE);
 		expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(1);
