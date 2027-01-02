@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
 	import './controls.css';
-	import { flushSync, tick, untrack } from 'svelte';
+	import { flushSync, onDestroy, tick, untrack } from 'svelte';
 	import type { Diagnostic, QuillFieldSchema } from '@quillmark/wasm';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
@@ -31,12 +31,17 @@
 		type SourceFields
 	} from '../core/codec/bibtex.js';
 	import { entryName } from '../core/codec/refs.js';
+	import { openLineMenu, type LineMenu } from '../core/linemenu.js';
+	import { byPointer } from '../core/modality.js';
 	import { createLifespan } from '../core/teardown.js';
 	import type { DeepDiagnostic } from './diagnostics.js';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import Icon from './icons/Icon.svelte';
+	import LineHandle from './LineHandle.svelte';
+	import { reorder, reorderArm } from './motion.js';
 	import ObjectField from './ObjectField.svelte';
 	import { paper } from './paper.js';
+	import { rowDrag } from './rowdrag.svelte.js';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
 	import { isRestoring, removalNotice, type Removal } from './undo.svelte.js';
@@ -352,6 +357,8 @@
 		unfolded.clear();
 		coded.clear();
 		editings.clear();
+		menu?.close();
+		hovered = focused = undefined;
 		settle();
 	}
 	/** The press began on the ground around the dialog, so one that ends there shuts it: a
@@ -578,7 +585,79 @@
 			const row = rowButton(next);
 			if (row) row.focus();
 			else rest();
+			// The row that went took the last press with it.
+			focused = next?.id;
 		});
+	}
+	/** Stand work `k` at place `to` among the works. What is between them, a comment or a string,
+	 *  keeps its place. */
+	function move(k: number, to: number, trip = true): void {
+		if (!movable || to === k || to < 0 || to >= works.length) return;
+		const pressed = document.activeElement;
+		const order = works.slice();
+		const [part] = order.splice(k, 1);
+		order.splice(to, 0, part!);
+		if (trip) arm.arm();
+		let n = 0;
+		parts = parts.map((p) => (p.work ? order[n++]! : p));
+		commit(joined(parts));
+		// A node moved in the DOM is a node the browser blurred.
+		void tick().then(() => {
+			if (pressed instanceof HTMLElement && rowEls[part!.id]?.contains(pressed)) pressed.focus();
+			else if (trip) rowButton(part)?.focus({ preventScroll: true });
+			focused = part!.id;
+		});
+	}
+	/** A work not read to its end would run into whatever came to stand after it. */
+	const movable = $derived(works.length > 1 && works.every((p) => isWhole(p.text)));
+	const arm = reorderArm();
+	span.onEnd(arm.cancel);
+	const rowEls: Record<string, HTMLElement | undefined> = {};
+	let handleEl: HTMLElement | undefined = $state();
+	const drag = rowDrag({
+		count: () => works.length,
+		box: (k) => rowEls[works[k]!.id]?.getBoundingClientRect(),
+		carry(k, by) {
+			const row = rowEls[works[k]!.id];
+			if (row) row.style.translate = by ? `0 ${by}px` : '';
+		},
+		// A finger has carried the row there, so it makes no trip of its own.
+		move: (k, to, touch) => move(k, to, !touch)
+	});
+	onDestroy(drag.release);
+
+	/** The row the pointer is on, the one last pressed or reached by the keyboard, and the one
+	 *  whose menu is up. */
+	let hovered = $state<string>();
+	let focused = $state<string>();
+	let menuRow = $state<string>();
+	let menu: LineMenu | undefined;
+	const handled = $derived(
+		works.find((_, k) => drag.lifted(k))?.id ?? menuRow ?? hovered ?? focused
+	);
+	onDestroy(() => menu?.close());
+	function pressHandle(part: Part): void {
+		if (drag.travelled()) return;
+		if (menu) return menu.close();
+		const row = rowButton(part);
+		if (!handleEl || !row) return;
+		menuRow = part.id;
+		menu = openLineMenu({
+			trigger: handleEl,
+			label: nameOf(part),
+			beside: () => row.getBoundingClientRect(),
+			items: [{ label: t.strings.tableDeleteLine, run: () => remove(part) }],
+			closed: () => {
+				menu = undefined;
+				menuRow = undefined;
+			}
+		});
+	}
+	function onMoveKey(e: KeyboardEvent, k: number): void {
+		if (!e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+		if (e.defaultPrevented || drag.held() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+		e.preventDefault();
+		move(k, e.key === 'ArrowUp' ? k - 1 : k + 1);
 	}
 	function onRowKey(e: KeyboardEvent, part: Part): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
@@ -705,18 +784,41 @@
 {#snippet list()}
 	<div class="qm-bib-list" role="group" aria-label={label}>
 		<div class={{ 'qm-tile': works.length }}>
-			{#each works as part (part.id)}
+			{#each works as part, k (part.id)}
 				{@const unfold = unfolded.has(part.id)}
 				{@const name = nameOf(part)}
 				{@const title = titleOf(part)}
-				<div class="qm-bib-row" data-qm-part={part.id}>
+				<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+				<div
+					class={[
+						'qm-bib-row',
+						{ held: part.id === menuRow, lifted: drag.lifted(k), carried: drag.carried(k) }
+					]}
+					data-qm-part={part.id}
+					data-drop={drag.dropSide(k)}
+					bind:this={rowEls[part.id]}
+					animate:reorder={arm.armed}
+					onpointerenter={(e) => {
+						if (e.pointerType !== 'touch') hovered = part.id;
+					}}
+					onpointerleave={() => (hovered = undefined)}
+					onfocusin={(e) => {
+						if (!byPointer(e.currentTarget.closest<HTMLElement>('[data-qm-root]') ?? undefined))
+							focused = part.id;
+					}}
+					onfocusout={(e) => {
+						if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused = undefined;
+					}}
+					onclick={() => (focused = part.id)}
+					onkeydown={(e) => onMoveKey(e, k)}
+				>
 					<div class="qm-bib-head">
 						<button
 							type="button"
 							id={`qm-${uid}-${part.id}`}
 							class="qm-control-box qm-focus-ring qm-bib-summary"
 							aria-expanded={unfold}
-							aria-keyshortcuts="Meta+Backspace Control+Backspace"
+							aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace"
 							onclick={() => toggle(part)}
 							onkeydown={(e) => onRowKey(e, part)}
 						>
@@ -725,14 +827,18 @@
 								{name}{#if title}{' '}<span class="qm-bib-title">{title}</span>{/if}
 							</span>
 						</button>
-						<button
-							type="button"
-							class="qm-icon-btn qm-focus-ring qm-bib-remove"
-							data-qm-tip={t.strings.arrayRemove}
-							aria-label={t.strings.arrayRowAction(t.strings.arrayRemove, name)}
-							tabindex="-1"
-							onclick={() => remove(part)}><Icon name="x" /></button
-						>
+						{#if handled === part.id}
+							<LineHandle
+								bind:el={handleEl}
+								{drag}
+								{k}
+								label={t.strings.arrayRowAction(t.strings.arrayRowMenu, name)}
+								{movable}
+								open={menuRow === part.id}
+								onpress={() => pressHandle(part)}
+								onlift={() => menu?.close()}
+							/>
+						{/if}
 					</div>
 					{#if unfold}
 						{@const editing = editingOf(part)}
@@ -1089,7 +1195,7 @@
 		min-height: max(var(--_qm-tap-min), var(--_qm-box-line));
 		box-sizing: border-box;
 		padding-block: 0;
-		padding-inline: var(--_qm-nest) var(--_qm-tap-min);
+		padding-inline: var(--_qm-nest);
 		border-radius: var(--_qm-radius);
 		background: transparent;
 		box-shadow: none;
@@ -1109,28 +1215,40 @@
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 	}
-	.qm-bib-remove {
+	/* A list's row under its menu and its drag (`ArrayField`). */
+	.qm-bib-row {
+		position: relative;
+	}
+	.qm-bib-row.held > .qm-bib-head {
+		background: color-mix(in oklab, var(--_qm-accent) 12%, var(--_qm-surface));
+		border-radius: var(--_qm-radius);
+	}
+	.qm-bib-row.carried {
+		z-index: 3;
+		border-radius: var(--_qm-radius);
+		background: var(--_qm-surface-raised);
+		box-shadow:
+			inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge),
+			var(--_qm-rise);
+	}
+	.qm-bib-row.lifted:not(.carried) > .qm-bib-head > .qm-bib-summary {
+		opacity: var(--_qm-opacity-muted);
+	}
+	.qm-bib-row[data-drop]::before {
+		content: '';
 		position: absolute;
-		inset-block: 0;
-		inset-inline-end: 0;
-		width: var(--_qm-tap-min);
-		padding: 0;
-		color: var(--_qm-ink-label);
-		opacity: 0;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+		inset-inline: 0;
+		z-index: 4;
+		height: var(--_qm-ring-width);
+		border-radius: var(--_qm-radius-pill);
+		background: var(--_qm-accent);
+		pointer-events: none;
 	}
-	.qm-bib-head:hover > .qm-bib-remove,
-	.qm-bib-row:focus-within > .qm-bib-head > .qm-bib-remove {
-		opacity: 1;
+	.qm-bib-row[data-drop='before']::before {
+		top: calc(-0.5 * var(--_qm-ring-width));
 	}
-	@media (hover: none) {
-		.qm-bib-remove {
-			opacity: 1;
-		}
-	}
-	.qm-bib-remove:hover {
-		background: var(--_qm-danger-tint);
-		color: var(--_qm-danger);
+	.qm-bib-row[data-drop='after']::before {
+		bottom: calc(-0.5 * var(--_qm-ring-width));
 	}
 	.qm-bibliography textarea[aria-invalid] {
 		box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);

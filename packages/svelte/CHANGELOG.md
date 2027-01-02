@@ -15,6 +15,7 @@
 - **The strings `tableAddRow` and `tableAddColumn` are gone**, with the bars they named. Delete them from your `strings`.
 - **The handles of a table and a list stand in the margin beside it**, 16px outside its left edge, in a body and on the form. An editor mounted with less room than that at its side cuts them off.
 - **The string `undoRemoved` is gone.** A removed row and a removed card are both worded by `undoDeleted`. Delete `undoRemoved` from your `strings`.
+- **The string `arrayRemove` is gone**, with the × it named in the list of references. Delete it from your `strings`.
 - **The string `reviewOutdated` is gone**, with the "Changed since proposed" notice it worded. Delete it from your `strings`. A change whose Accept would take the writer's own edit is worded by `reviewReplaces`.
 
 ### New
@@ -28,6 +29,7 @@
 - **A date can be pasted.** A paste anywhere in a date field fills the whole date, from `2028-04-09`, `4/9/2028`, `April 9, 2028` or `9 Apr 2028`. A period after the date is ignored, and a time after it, such as `3:00 PM` or `15:00`, is kept in a field that holds a time and dropped in one that does not. Text that is no date leaves the field as it was, as does a date with dots that is not year first, such as `09.04.2028`.
 - **An empty table shows its columns and a line to type in**, where it was a small "+ Add". Nothing is written until a cell of that line is changed.
 - **A row of a table or a list has a menu, and so has a table's column.** A press on its six dots opens it, in a body and on the form: Add above, Add below and Delete for a row; the alignment, Add left, Add right and Delete for a column of a table in a body. The first row's says whether it is the header. A drag on the dots still moves the line.
+- **The list of references has the six dots every other list has**, where each source had a ×. A press on them opens Delete, a drag moves the source, and so does Alt+↑/↓.
 - **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
 - **The hint on an empty line opens the menu it names.** A press on "Type / to insert" does what typing `/` does, and shutting the menu leaves no `/` behind. On a touch screen it reads "+ Insert". What is typed after the press narrows the menu, and stays as text where it names nothing. A host's `slashHint: ''` still draws none.
 - **A caret in a link shows its address**, in a small bar over it. A press on the address opens it, and two buttons edit the link and remove it. ⌘K edits it from the keyboard.

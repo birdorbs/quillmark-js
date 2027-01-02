@@ -154,7 +154,6 @@ export interface VisualStrings
 	/** That add's accessible name, naming the list it adds to: `Add to Enclosures`. `list` is
 	 *  empty for a list mounted with no label. */
 	arrayAddTo: (list: string) => string;
-	arrayRemove: string;
 	/** The tip on a row's drag handle, its keys after it. */
 	arrayMove: string;
 	/** The handle of a list's or a table's row, before the row's name: it opens the row's menu. */
@@ -563,7 +562,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardKindsLabel: 'Add',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
-	arrayRemove: 'Remove',
 	arrayMove: 'Drag to move',
 	arrayRowMenu: 'Actions for',
 	tableMore: 'More columns',
