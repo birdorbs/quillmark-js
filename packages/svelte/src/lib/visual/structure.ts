@@ -16,6 +16,7 @@ import {
 import type { TextCap } from '../core/codec/index.js';
 import { ISLAND_SLOT } from '../core/codec/islands.js';
 import { core } from '../core/lifecycle.js';
+import { readNumber } from '../core/number.js';
 import { BIBLIOGRAPHY, hasBibliography, isBibliography, TITLE } from '../core/schema.js';
 
 /** The control a field type maps to. */
@@ -104,16 +105,13 @@ export interface CardModel {
 	sections: GroupSection[];
 	hasBody: boolean;
 	/**
-	 * The empty-body ghost, or undefined when the card renders no body. Never empty
-	 * for a card that does ({@link resolveBodyGhost}), so a body leaf always has
+	 * The empty body's invitation, or undefined when the card renders no body. Never empty
+	 * for a card that does, so a body leaf always has
 	 * something in it to write into, which a field at rest deliberately does not: it
 	 * draws what prints or what its quill declares, and an invented ghost would read as
 	 * a value.
 	 */
 	bodyGhost?: string;
-	/** Whether {@link CardModel.bodyGhost} is an invitation rather than the body's `default:`,
-	 *  which is a promise of what prints and so never gives way to chrome. */
-	bodyGhostInvites: boolean;
 }
 
 /** A card's resolved rows keyed by field name, parallel to {@link CardModel.values}. */
@@ -194,21 +192,6 @@ export interface BodyPlaceholderContext {
  * of `kind`, and either is stable because the function is.
  */
 export type BodyPlaceholder = (ctx: BodyPlaceholderContext) => string | undefined;
-
-/**
- * The empty body's ghost: the resolved body `default:`, else the consumer's wording or
- * the kind's `body.description`, else the flat built-in. The `default:` wins because it is the only one that
- * describes the render: it promises what prints if nothing is written, and wording
- * placed over it would make that promise unreadable. The rest are invitations, and an
- * invitation belongs only where there is no promise.
- */
-export function resolveBodyGhost(
-	resolvedDefault: string | undefined,
-	custom: string | undefined,
-	builtIn: string
-): string {
-	return resolvedDefault || custom || builtIn;
-}
 
 /** A body description's first sentence: what the body is for. What follows it is the syntax a
  *  document written by hand or by a model needs, and the editor's menus stand in for that. */
@@ -703,7 +686,7 @@ export function pastedCell(sub: QuillFieldSchema, raw: string): { value: unknown
 			value: kind === 'prose' && !optionalCell(sub) ? declaredContent('', false) : undefined
 		};
 	if (kind === 'number') {
-		const n = Number(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replaceAll(',', '') : text);
+		const n = readNumber(text);
 		if (!Number.isFinite(n) || (baseType(sub) === 'integer' && !Number.isInteger(n)))
 			return undefined;
 		return { value: n };
@@ -766,8 +749,8 @@ export function variantCells(
 }
 
 /**
- * The container a discriminant pick commits, and the discriminant cell alone the unset
- * sentinel clears: sibling cells are **kept** either way, since the boundary carries an
+ * The container a discriminant pick commits, and the discriminant cell alone that
+ * unselecting it clears: sibling cells are **kept** either way, since the boundary carries an
  * answer its world does not select rather than dropping it (INVARIANTS
  * §Enums). A container left holding nothing is an unset field, which commits
  * `undefined`.

@@ -40,12 +40,17 @@
 	background: var(--_qm-accent-tint);
 	pointer-events: none;
 }
+/* The words a prompt over the text is about, the focus being in the prompt. */
+.ProseMirror .qm-held-selection {
+	background: var(--_qm-accent-tint);
+}
 /* A rule is a hairline, with no ground of its own to tint. */
 .ProseMirror:focus-within hr.ProseMirror-selectednode {
 	box-shadow: 0 0 0 var(--_qm-space) var(--_qm-accent-tint);
 }
 @media (forced-colors: active) {
-	.ProseMirror-selectednode {
+	.ProseMirror-selectednode,
+	.ProseMirror .qm-held-selection {
 		outline: var(--_qm-border-width) solid Highlight;
 	}
 }
@@ -139,7 +144,7 @@ li.ProseMirror-selectednode::after {
 	font-size: var(--_qm-text-label);
 	color: var(--_qm-ink-label);
 }
-/* A table's own bands are gap enough above its caption, and so is the line a picture's paragraph
+/* The pad under a table is gap enough above its caption, and so is the line a picture's paragraph
    keeps for the caret after it, held to a caption's height. */
 .ProseMirror .qm-table-island + figcaption,
 .ProseMirror p:has(> [data-qm-island='image']:not(.qm-image-inline)) + figcaption {
@@ -162,7 +167,7 @@ li.ProseMirror-selectednode::after {
 .ProseMirror .qm-island-panel {
 	box-sizing: border-box;
 	padding: var(--_qm-space);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-raised);
 	box-shadow: var(--_qm-lift);
@@ -199,6 +204,9 @@ li.ProseMirror-selectednode::after {
 	cursor: pointer;
 	field-sizing: content;
 }
+.ProseMirror :is(.qm-figure-bar, .qm-island-panel) .qm-picker {
+	color: var(--_qm-ink-label-raised);
+}
 .ProseMirror .qm-picker option {
 	background: var(--_qm-surface-raised);
 	color: var(--_qm-ink);
@@ -230,7 +238,7 @@ li.ProseMirror-selectednode::after {
 	display: flex;
 	gap: var(--_qm-space-half);
 	margin: 0;
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius-inner);
 	background: var(--_qm-surface-raised);
 }
@@ -344,6 +352,14 @@ li.ProseMirror-selectednode::after {
    box. */
 .ProseMirror .qm-atom-display {
 	display: block;
+}
+/* A block has no line before it for a caret, whose typing would land in the text above. The margin
+   is the caret's line after it, which an inline box does not open. */
+.ProseMirror .qm-atom-display.qm-atom-led {
+	display: inline-block;
+	inline-size: 100%;
+	margin-block-end: var(--_qm-space-3);
+	vertical-align: top;
 }
 .ProseMirror .qm-atom-display > [data-qm-island] {
 	display: block;
@@ -501,6 +517,19 @@ li.ProseMirror-selectednode::after {
 .ProseMirror :is(.qm-ref-controls, .qm-ref-controls > .qm-input)[hidden] {
 	display: none;
 }
+.ProseMirror .qm-ref-edit {
+	min-height: var(--_qm-tap-min);
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-block-start: var(--_qm-border-width) solid var(--_qm-border);
+	background: none;
+	font: inherit;
+	font-weight: var(--_qm-weight-mid);
+	text-align: start;
+	color: var(--_qm-ink);
+	cursor: pointer;
+}
 .ProseMirror .qm-ref-check {
 	margin: 0;
 	accent-color: var(--_qm-accent);
@@ -535,7 +564,7 @@ li.ProseMirror-selectednode::after {
    stays: it is the line the arrows reach either by. */
 .ProseMirror
 	.ProseMirror-separator:has(
-		+ :is([data-qm-island='image']:not(.qm-image-inline), .qm-atom-display)
+		+ :is([data-qm-island='image']:not(.qm-image-inline), .qm-atom-display:not(.qm-atom-led))
 	) {
 	display: none !important;
 }
@@ -697,20 +726,27 @@ li.ProseMirror-selectednode::after {
 	font-weight: var(--_qm-weight-strong);
 	line-height: var(--_qm-leading-tight);
 }
+/* The hint over an empty heading stands in that heading's line. */
+.ProseMirror .qm-slash-line[data-level] {
+	line-height: var(--_qm-leading-tight);
+}
 .ProseMirror > * + :is(h1, h2, h3, h4, h5, h6) {
 	margin-top: var(--_qm-space-5);
 }
-.ProseMirror h1 {
+.ProseMirror h1,
+.ProseMirror .qm-slash-line[data-level='1'] {
 	/* two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
 	font-size: calc(1.125em * 1.125);
 }
-.ProseMirror h2 {
+.ProseMirror h2,
+.ProseMirror .qm-slash-line[data-level='2'] {
 	/* one step of the scale's ratio over the leaf's size, whichever rung the leaf reads */
 	font-size: 1.125em;
 }
 
 /* Under a card's title, which is smaller than the document's. */
-.qm-card:not(.qm-document) .ProseMirror h1 {
+.qm-card:not(.qm-document) .ProseMirror h1,
+.qm-card:not(.qm-document) .ProseMirror .qm-slash-line[data-level='1'] {
 	font-size: 1.1875em;
 }
 
@@ -740,36 +776,81 @@ li.ProseMirror-selectednode::after {
 	text-overflow: ellipsis;
 }
 
-/* The slash menu's hint (`slash.ts`, `slashHint`), drawn as the ghost is, on the one
-   empty line the caret holds. Only while the leaf has the focus: the decoration follows
-   the selection, which an unfocused leaf keeps. Upright, being chrome about the key
+/* The slash menu's hint (`slash.ts`, `slashHint`), on the one empty line the caret holds: a row
+   of no height after that line, pulled up over it. Only while the leaf has the focus: the widget
+   follows the selection, which an unfocused leaf keeps. Upright, being chrome about the key
    rather than an invitation in the document's voice, so in the chrome's face where a
    body takes a reading one. Never over a ghost that is what
    the field prints, the leaf's own word for the same empty line; an invitation it
    replaces, the caret on the line having taken the invitation up. It comes up once the
-   caret has rested there, a new empty line starting the wait over. */
-.ProseMirror-focused
-	.qm-slash-hint:is(
-		:not(.qm-prose-placeholder),
-		.qm-prose-placeholder-invite
-	)[data-slash-hint]::after {
-	content: attr(data-slash-hint);
-	animation: qm-slash-hint-in var(--_qm-reveal) both;
-	animation-delay: var(--_qm-hint-wait);
+   caret has rested there, a new empty line starting the wait over, and takes no press before.
+
+   The words alone take a press. The row lets one through to the line, and the words stand off the
+   caret, since a tap on the caret is how a phone is asked to paste. */
+.ProseMirror .qm-slash-line {
+	display: none;
+	block-size: 1lh;
+	margin: -1lh 0 0;
+	pointer-events: none;
+	user-select: none;
+}
+.ProseMirror-focused .qm-slash-line {
 	display: block;
-	margin-top: -1lh;
+}
+.ProseMirror .qm-prose-placeholder:not(.qm-prose-placeholder-invite) + .qm-slash-line {
+	display: none;
+}
+.ProseMirror-focused .qm-prose-placeholder-invite:has(+ .qm-slash-line)[data-placeholder]::after {
+	content: none;
+}
+.ProseMirror .qm-slash-hint {
+	display: block;
+	box-sizing: content-box;
+	max-inline-size: calc(100% - var(--_qm-space-2));
+	block-size: 1lh;
+	margin: 0;
+	margin-inline-start: var(--_qm-space-2);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--_qm-ink-label);
+	font: inherit;
+	font-family: var(--_qm-font);
+	font-style: normal;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	color: var(--_qm-ink-label);
-	font-family: var(--_qm-font);
-	font-style: normal;
-	pointer-events: none;
+	cursor: pointer;
+	pointer-events: auto;
+	animation: qm-slash-hint-in var(--_qm-reveal) both;
+	animation-delay: var(--_qm-hint-wait);
+}
+.qm-slash-hint-touch {
+	display: none;
+}
+@media (hover: hover) {
+	.ProseMirror .qm-slash-hint:hover {
+		color: var(--_qm-ink);
+	}
+}
+@media (pointer: coarse) {
+	.qm-slash-hint-key {
+		display: none;
+	}
+	.qm-slash-hint-touch {
+		display: inline;
+	}
+	/* Up to half the gap to the line either side, which is theirs. */
+	.ProseMirror .qm-slash-hint {
+		padding-block: calc(var(--_qm-space-3) / 2);
+		margin-block: calc(var(--_qm-space-3) / -2);
+	}
 }
 
 @keyframes qm-slash-hint-in {
 	from {
 		opacity: 0;
+		visibility: hidden;
 	}
 }
 
@@ -802,28 +883,20 @@ li.ProseMirror-selectednode::after {
    a measured overlay: it is inside the cell it names.
 
    A line's chrome comes up with the line, the rule a form's table keeps for its rows
-   (`visual/ArrayField.svelte` §`.qm-row-handle`): the cell the pointer is on and the cell
-   the caret is in each draw the grip of every line they cover and the add bar past an edge
-   they meet, a control under the pointer draws itself, and the line a gesture is about —
+   (`visual/ArrayField.svelte` §`.qm-line-handle`): the cell the pointer is on and the cell
+   the caret is in each draw the grip of every line they cover, a control under the pointer draws itself, and the line a gesture is about —
    a selected one, a lifted one — stays drawn through it. The target is there the whole
    time either way, an invisible button being hit-tested like any other, so what the
    reveal decides is what the table looks like, not what it answers to. */
 
-/* The band, and the whole of what it costs. `padding` opens it on all four sides,
-   because each axis begins with a grip and ends with an add bar; the island's negative
-   `margin` spends the card's own inset buying the left one back, so the grid sits one
-   inset from the prose edge instead of a tap target plus one.
-
-   `margin-top: 0` overrides the sibling-gap rule rather than going negative: the band
-   absorbs the gap above; the one below stands, the caption line's place. A negative margin
-   would hang the band over the neighbouring block, and an `opacity: 0` control is still
-   hit-tested, so it would take that block's presses. The `.ProseMirror` qualifier is what makes the override hold
-   wherever the island lands: the gap rule's container arm outweighs a bare class, and
-   loses to this one on order alone, for an island inside a list item or a quote, both
-   of which the schema admits. */
+/* The band over the grid stands in the gap above, so a column's grip has its place and the
+   table no gap beyond the one its siblings keep. `margin-top: 0` rather than a negative one,
+   which would hang the band over the neighbouring block and take its presses. The
+   `.ProseMirror` qualifier is what makes the override hold wherever the island lands: the gap
+   rule's container arm outweighs a bare class, and loses to this one on order alone, for an
+   island inside a list item or a quote, both of which the schema admits. */
 .ProseMirror .qm-table-island {
 	margin-top: 0;
-	margin-left: calc(var(--_qm-space-3) * -1);
 }
 /* A table that opens a body has no block over it to hang on, and takes back the leaf's own pad. */
 .ProseMirror > .qm-table-island:first-child,
@@ -849,9 +922,13 @@ li.ProseMirror-selectednode::after {
 	overflow-y: hidden;
 	/* The cap counts the padding, so the box ends inside the pane. */
 	box-sizing: border-box;
-	padding: var(--_qm-tap-min);
+	/* The grips stand in the leaf's margin and over the first row, so the grid keeps the
+	   text's edge. */
+	--_band: var(--_qm-space-4);
+	padding: var(--_band) var(--_qm-ring-reach) var(--_qm-space) var(--_band);
+	margin-left: calc(-1 * var(--_band));
 	width: max-content;
-	max-width: 100%;
+	max-width: calc(100% + var(--_band));
 }
 /* An atom's panel in a cell has room under the grid, which the scroller would clip it at: lent, so
    nothing below moves, and a press on it goes to what it lies over. */
@@ -860,7 +937,15 @@ li.ProseMirror-selectednode::after {
 	z-index: 2;
 	--_room: 12rem;
 	padding-block-end: var(--_room);
-	margin-block-end: calc(var(--_qm-tap-min) - var(--_room));
+	margin-block-end: calc(var(--_qm-space) - var(--_room));
+}
+/* And the merge and split cluster, which under the last row hangs past the grid. */
+.qm-table-scroller:has(.qm-table-cells:not([hidden])) {
+	position: relative;
+	z-index: 2;
+	--_room: calc(2 * var(--_qm-tap-min));
+	padding-block-end: var(--_room);
+	margin-block-end: calc(var(--_qm-space) - var(--_room));
 }
 .qm-table-island:has(.qm-atom-panel:not([hidden])) {
 	pointer-events: none;
@@ -875,21 +960,23 @@ li.ProseMirror-selectednode::after {
    box and travels with it. */
 .qm-table-frame {
 	position: relative;
-	width: max-content;
+	width: fit-content;
 }
 .qm-table {
 	border-collapse: separate;
 	border-spacing: 0;
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-well-edge);
 	border-radius: var(--_qm-radius);
+	background: var(--_qm-surface);
+	box-shadow: var(--_qm-rise);
 }
-/* One rule at one strength, the frame's and every line between cells, so the grid
+/* The form table's box, its fill, its edge and its lines. One rule at one strength, the frame's and every line between cells, so the grid
    reads at the weight of the type it holds. `separate` with zero spacing rather than
    `collapse`: a collapsed border cannot be rounded. */
 .qm-table-cell {
 	position: relative;
-	border-right: var(--_qm-border-width) solid var(--_qm-border);
-	border-bottom: var(--_qm-border-width) solid var(--_qm-border);
+	border-right: var(--_qm-border-width) solid var(--_qm-well-edge);
+	border-bottom: var(--_qm-border-width) solid var(--_qm-well-edge);
 	padding: var(--_qm-space) var(--_qm-space-2);
 	vertical-align: top;
 	font-weight: inherit;
@@ -906,7 +993,6 @@ li.ProseMirror-selectednode::after {
    column's cells, a merged cell there standing over several lines. */
 .qm-table-rail-cell {
 	position: relative;
-	width: 0;
 	height: 0;
 	padding: 0;
 	border: none;
@@ -916,16 +1002,12 @@ li.ProseMirror-selectednode::after {
 }
 /* The header row is the one weight distinction the island draws: `header` is a
    separate field in the model rather than a flag on a row, so the surface says so.
-   It takes a tone with it, the band rung, a step toward the ink at both poles. The
-   rest of a table's type is paper's. Its words hold the ink whatever the table inherits:
-   the band leaves the label rung under 4.5:1 at the dark pole, so a header in a table
-   that would go is struck and not stepped back. */
+   The page's own look for it is the plate's, so the weight marks the row and previews
+   nothing. */
 .qm-table-header-row .qm-table-cell {
 	font-weight: var(--_qm-weight-strong);
-	background: var(--_qm-surface-band);
-	color: var(--_qm-ink);
 }
-/* The corner cells take the frame's corner, inside its stroke, so a header's band or a
+/* The corner cells take the frame's corner, inside its stroke, so a
    selection's wash keeps to the rounded edge rather than painting a square one over
    it. A merged cell takes each corner its span reaches. */
 .qm-table-cell[data-corners~='start-start'] {
@@ -964,8 +1046,7 @@ li.ProseMirror-selectednode::after {
    only thing on the island that says what the next command is about. The accent held,
    not the hover rung: a hover is what the pointer is passing over and a selection is
    what the next command will act on, and two states one tone apart on the same surface
-   ladder read as the same state at a glance. Translucent, so a selected header cell
-   keeps its raised tone under the tint instead of trading it away.
+   ladder read as the same state at a glance.
 
    One attribute for both gestures, because there is one selection: a grip draws the
    rectangle covering its line and a sweep draws the block the pointer crossed, and the
@@ -975,79 +1056,32 @@ li.ProseMirror-selectednode::after {
 	background: var(--_qm-accent-tint);
 }
 
-/* ── The band ────────────────────────────────────────────────────────────────
-   Two control families, one geometry: absolutely positioned out of the grid, a
-   `--_qm-tap-min` target whatever is drawn inside it, and no box of their own at rest.
-   What differs is which edge each hangs off and what it draws. The grips take the
-   leading edges, where a line begins; the add bars take the trailing ones, past where
-   the axis ends. Position is the whole of what says which is which: the grip's marks are
-   the only glyph in the band, and they say draggable rather than which control this
-   is. */
-:is(.qm-table-grip, .qm-table-add) {
+/* ── The grips ───────────────────────────────────────────────────────────────
+   One per line, out of the grid on the edge the line begins at: six dots at the label ink and
+   nothing behind them, just clear of the table's edge, which would otherwise run through them.
+   The target spans the line on one axis and the band on the other. */
+.qm-table-grip {
 	position: absolute;
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	padding: 0;
 	border: none;
 	background: none;
-	color: var(--_qm-ink);
-	cursor: pointer;
-}
-/* The pill every one of them draws, a rhythm rung thick where the target is the tap
-   floor. Stated once, so a grip and an add bar cannot drift into two shapes. The selected
-   grip's tint below says which line the next command acts on rather than where the
-   pointer is. */
-:is(.qm-table-grip-bar, .qm-table-add-bar) {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: var(--_qm-radius-pill);
-	background: var(--_qm-surface-band);
-	opacity: 0;
-	transition:
-		opacity var(--_qm-duration-fast) var(--_qm-ease-reverse),
-		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
-		color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-}
-/* The glyph is square and the bar is not: the marks sit in the bar's thickness and the
-   bar's length is its line's, so the frame is sized off the one axis both share. */
-.qm-table-grip-bar svg {
-	width: var(--_qm-space-3);
-	height: var(--_qm-space-3);
-}
-/* An add bar runs across the axis it appends to, the length of the table; a grip is a
-   short pill centred on the line it names, the tap floor long. */
-.qm-table-add[data-axis='row'] .qm-table-add-bar {
-	width: 100%;
-	height: var(--_qm-space-3);
-}
-.qm-table-add[data-axis='column'] .qm-table-add-bar {
-	width: var(--_qm-space-3);
-	height: 100%;
-}
-.qm-table-grip[data-axis='column'] .qm-table-grip-bar {
-	width: var(--_qm-tap-min);
-	height: var(--_qm-space-3);
-}
-.qm-table-grip[data-axis='row'] .qm-table-grip-bar {
-	width: var(--_qm-space-3);
-	height: var(--_qm-tap-min);
-}
-
-/* One grip per line. The pill carries the grip's own marks at the label ink — two rows
-   of three, the shape a thing you can pick up has everywhere else — so the control reads
-   as draggable before it is dragged.
-
-   The target is the band and the pill is drawn inside it: a grip spans its line on one
-   axis and the tap floor on the other. A grip sized to its own pill would be a target
-   the size of the mark on it, on a control the pointer has to find. */
-.qm-table-grip {
 	color: var(--_qm-ink-label);
 	/* A grip drags, and says so as the form table's handle does; the pointer owns the
 	   gesture, not the page's scroll. */
 	cursor: grab;
 	touch-action: none;
+	-webkit-touch-callout: none;
+}
+.qm-table-grip svg {
+	flex: none;
+	width: var(--_qm-glyph-control);
+	height: var(--_qm-glyph-control);
+	opacity: 0;
+	transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
 .qm-table-grip.qm-table-lifted {
 	cursor: grabbing;
@@ -1055,65 +1089,49 @@ li.ProseMirror-selectednode::after {
 .qm-table-grip[data-axis='column'] {
 	inset-inline: 0;
 	bottom: 100%;
-	height: var(--_qm-tap-min);
+	height: var(--_qm-space-4);
 }
 .qm-table-grip[data-axis='row'] {
 	inset-block: 0;
 	right: 100%;
-	width: var(--_qm-tap-min);
+	width: var(--_qm-space-4);
 }
-/* A selected grip takes the line's own tint and the accent for its marks, so the bar
-   and the wash say the same thing at both ends of the gesture. */
-.qm-table-island:focus-within .qm-table-grip[aria-pressed='true'] .qm-table-grip-bar {
-	background: var(--_qm-accent-tint);
+/* A selected grip takes the accent, so the dots and the wash say the same thing at both ends
+   of the gesture. */
+.qm-table-island:focus-within .qm-table-grip[aria-pressed='true'] {
 	color: var(--_qm-accent);
-}
-
-/* The add bars: one along each trailing edge, spanning it. A bar rather than a button
-   at the end of the band, because what it appends to is the axis and not a line — there
-   is no line out past the last one to sit against, and the whole edge is the easiest
-   target on the island to hit. They are the grips' mirror in every way but the edge and
-   the marks, which is what makes a bar out there read as one more of these rather than
-   as a control of its own: an empty bar past the last line is the table's own shape,
-   offered one line further on. */
-.qm-table-add[data-axis='column'] {
-	inset-block: 0;
-	left: 100%;
-	width: var(--_qm-tap-min);
-}
-.qm-table-add[data-axis='row'] {
-	inset-inline: 0;
-	top: 100%;
-	height: var(--_qm-tap-min);
 }
 /* The reveal. `data-near` is the pointer's cell's chrome (`table-view.ts` §`onHover`) and
    `data-caret` the caret's (§`markCaret`); a control under the pointer draws itself, and the
    selected line's grip and the lifted one stay drawn through a gesture the pointer has
    travelled off.
 
-   The bar's opacity rather than the control's absence, so every control keeps its box and is
+   The dots' opacity rather than the control's absence, so every control keeps its box and is
    hit-tested wherever it sits, and a tap on a cell lands (INVARIANTS §"A tap reaches what it
-   lands on"). Neither family holds focus, so neither carries a focus rung: what a keyboard
-   draws a line with is the cell the selection runs through (`table-view.ts` §`cellKeys`),
-   and the wash and the selected grip's tint are what say so.
-
-   Where nothing hovers, the add bars rest drawn, as a form table's row actions do: a tap
-   on a band it cannot see would otherwise grow the table blind. The grips come up with the
-   caret's cell, which a tap gives. */
-.qm-table-add:is([data-near], [data-caret], :hover) > .qm-table-add-bar,
-.qm-table-grip:is([data-near], [data-caret], :hover, [aria-pressed='true'], .qm-table-lifted)
-	> .qm-table-grip-bar {
+   lands on"). A grip holds no focus, so it carries no focus rung: what a keyboard draws a
+   line with is the cell the selection runs through (`table-view.ts` §`cellKeys`), and the
+   wash and the selected grip's accent are what say so. */
+.qm-table-grip:is([data-near], [data-caret], :hover, [aria-pressed='true'], .qm-table-lifted) svg {
 	opacity: 1;
 }
-@media (hover: none) {
-	.qm-table-add-bar {
-		opacity: 1;
+/* A finger lands wider than the band: on the caret's own lines, whose grips are drawn, the
+   target reaches on over the cell's pad and past the band. */
+@media (pointer: coarse) {
+	.qm-table-grip svg {
+		width: var(--_qm-space-4);
+		height: var(--_qm-space-4);
+	}
+	.qm-table-grip[data-caret]::before {
+		content: '';
+		position: absolute;
+		inset: calc(-1 * var(--_qm-space-2));
 	}
 }
 
 /* A weighted table spans the leaf, laid out fixed, so the stored weights are the
    proportions its columns draw, as the page's fractional columns span the text block
-   (`table-view.ts` §`weigh`). An auto-fit table keeps its content's width. */
+   (`table-view.ts` §`weigh`). An auto-fit table keeps its content's width, up to
+   the leaf's: past it the cells wrap, and what no wrapping fits scrolls. */
 .qm-table-frame[data-weighted] {
 	width: 100%;
 }
@@ -1135,7 +1153,7 @@ li.ProseMirror-selectednode::after {
 	display: flex;
 	justify-content: center;
 	width: var(--_qm-space-3);
-	height: var(--_qm-tap-min);
+	height: var(--_band);
 	cursor: col-resize;
 	/* The pointer owns this gesture, not the page's scroll: a border drags. */
 	touch-action: none;
@@ -1156,28 +1174,19 @@ li.ProseMirror-selectednode::after {
 	opacity: 1;
 }
 
-/* The held column's alignment cluster, hung off its header cell and floating over the
-   first row, the band's top edge being the grips'. Up only while its column is held and
-   absent otherwise (`table-view.ts` §`alignCluster`), so the reveal is `hidden` rather
-   than the band's opacity. It is a row of glyphs floating over text, the format popover's
-   family (INVARIANTS §Styling), and takes that recipe: the popover's translucent
-   surface over a blur, the edge and `--_qm-lift` for its separation, and a scale-in on
-   arrival, stated from its starting style since the codec shows it by clearing
-   `hidden`. Its geometry is the popover's too, a row of toggles held one rung in from
-   a surface at the card's radius, so the two floating rows of glyphs are one height,
-   one shape and one material. The pressed toggle takes the selected grip's tint and
-   accent: it names the held column's alignment the way the grip names the held line. */
-.qm-table-align {
+/* The merge and split cluster, hung under the held block's first cell and floating over the
+   grid: the format popover's surface, edge and lift, its options worded. */
+.qm-table-cells {
 	position: absolute;
 	z-index: 2;
 	top: 100%;
 	inset-inline: 0;
 	width: max-content;
-	margin-inline: auto;
+	margin-inline: 0 auto;
 	display: flex;
 	gap: var(--_qm-space-half);
 	padding: var(--_qm-space);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-popover);
 	backdrop-filter: blur(var(--_qm-blur));
@@ -1191,18 +1200,8 @@ li.ProseMirror-selectednode::after {
 		transform: scale(0.94);
 	}
 }
-.qm-table-align[hidden] {
+.qm-table-cells[hidden] {
 	display: none;
-}
-/* The header toggle hangs under the first row's last cell, flush with the grid's
-   trailing edge. */
-.qm-table-align[data-header] {
-	margin-inline: auto 0;
-}
-/* The merge and split cluster hangs under the held block's first cell, flush with its
-   leading edge, its options worded. */
-.qm-table-align[data-cells] {
-	margin-inline: 0 auto;
 }
 .qm-table-cells-option {
 	display: flex;
@@ -1222,30 +1221,6 @@ li.ProseMirror-selectednode::after {
 }
 .qm-table-cells-option[hidden] {
 	display: none;
-}
-.qm-table-align-option {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: var(--_qm-tap-min);
-	height: var(--_qm-tap-min);
-	padding: 0;
-	border: none;
-	border-radius: var(--_qm-radius-inner);
-	background: none;
-	color: var(--_qm-ink);
-	cursor: pointer;
-}
-.qm-table-align-option:hover {
-	background: var(--_qm-surface-hover);
-}
-.qm-table-align-option[aria-pressed='true'] {
-	background: var(--_qm-accent-tint);
-	color: var(--_qm-accent);
-}
-.qm-table-align-option svg {
-	width: var(--_qm-glyph-control);
-	height: var(--_qm-glyph-control);
 }
 
 /* A drag in flight. The lifted line reads as picked up by tone, never a shadow:

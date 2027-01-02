@@ -1,10 +1,10 @@
 <!--
  The answer card: one floating surface on the current change of a review, and the one place a
- change is answered by pointer. A quiet Dismiss and a primary Accept with its key, a note
- where the reader's own writing meets the change, and above them the line the proposal's writer
- gave for it, cut to one line. The change itself is drawn where it
- stands, so the card is the same two answers on every change. It carries no position: the count
- is the host's bar's.
+ change is answered by pointer. A quiet Reject and a primary Accept with its key, a note where
+ Accept would take the reader's own writing, which draws Accept as quiet as Reject, and above
+ them what the place holds now, where its control shows the proposed value alone, and the line
+ the proposal's writer gave for it, read whole where a finger has no hover to read the rest by. The change itself is drawn where it
+ stands, so the card is the same two answers on every change.
 
  It sits under the block the change flows in, so it covers no line of its paragraph, or beside
  that block's last line where the line ends short of it, centred on a block of one line such as a
@@ -29,6 +29,9 @@
  What it watches is the card holding the change, not the editor: a mutation there, a scroll
  anywhere, a resize of the editor.
 
+ It is one card at every width, so a narrow editor teaches what a wide one does: the card
+ stands by its change and is never wider than the editor.
+
  It never takes the focus. A press on it keeps the focus where it is, and the keyboard reaches
  it only by `enter`. There Enter presses a button as on any, and no other key answers or
  steps but the review's own. The focus rides the card from change to change, and Escape or the
@@ -49,18 +52,21 @@
 		inset: number;
 		/** Held out of the way: the reader is typing. */
 		hidden: boolean;
-		/** The reader's own writing meets the change. */
-		outdated: boolean;
+		/** Accept would take the reader's own writing, so neither answer is recommended. */
+		replaces: boolean;
+		/** What the place holds now, where the control over it shows the proposed value alone. */
+		was?: string;
 		/** Why, as the proposal's writer says it. */
 		note?: string;
 		/** The answer key whose press only brought the card, whose hint says to press it again. */
 		asked?: 'accept' | 'dismiss';
 		onAnswer(action: 'accept' | 'dismiss'): void;
 	}
-	let { id, root, inset, hidden, outdated, note, asked, onAnswer }: Props = $props();
-	const noteId = $props.id();
+	let { id, root, inset, hidden, replaces, was, note, asked, onAnswer }: Props = $props();
+	const uid = $props.id();
 
 	const t = wording();
+	const old = $derived(was === undefined ? undefined : t.strings.reviewWas(was));
 
 	let el = $state<HTMLElement | undefined>();
 	let top = $state(0);
@@ -124,11 +130,11 @@
 		const gap = gapPx();
 		const view = band();
 		const ceil = view.top + gap;
+		const h = el.offsetHeight;
 		const floor = view.bottom - inset - gap;
 		const upper = Math.min(...rects.map((r) => r.top));
 		const lower = Math.max(...rects.map((r) => r.bottom));
 		const shows = lower >= ceil && upper <= floor;
-		const h = el.offsetHeight;
 		const w = el.offsetWidth;
 		const column = (els[0].closest(
 			'.qm-fields, .qm-card, .qm-review-card-add, .qm-review-card-remove'
@@ -318,13 +324,18 @@
 	bind:this={el}
 	class={[
 		'qm-review-card qm-popover-surface',
-		{ 'qm-review-card-on': shown, 'qm-review-card-pinned': pinned }
+		{
+			'qm-review-card-on': shown,
+			'qm-review-card-pinned': pinned
+		}
 	]}
 	style:top="{top}px"
 	style:left="{left}px"
 	role="group"
 	aria-label={t.strings.reviewProposal}
-	aria-describedby={note ? noteId : undefined}
+	aria-describedby={[old && `${uid}-was`, note && uid, replaces && `${uid}-replaces`]
+		.filter(Boolean)
+		.join(' ') || undefined}
 	aria-hidden={!shown}
 	inert={!shown}
 	onmousedown={(e) => e.preventDefault()}
@@ -334,30 +345,35 @@
 		else if (!riding) from = undefined;
 	}}
 >
-	{#if note}<p id={noteId} class="qm-review-card-reason" title={note}>{note}</p>{/if}
+	{#if old}<p id="{uid}-was" class="qm-review-card-was">{old}</p>{/if}
+	{#if note}<p id={uid} class="qm-review-card-reason">{note}</p>{/if}
 	<div class="qm-review-card-answers">
-		{#if outdated}<span class="qm-review-card-note">{t.strings.reviewOutdated}</span>{/if}
-		<button
-			type="button"
-			class={[
-				'qm-review-card-dismiss qm-focus-ring',
-				{ 'qm-review-card-asked': asked === 'dismiss' }
-			]}
-			tabindex="-1"
-			title={keycap(REVIEW_KEYS.dismiss)}
-			aria-keyshortcuts={keyshortcut(REVIEW_KEYS.dismiss)}
-			onclick={() => answer('dismiss')}>{t.strings.reviewDismiss}</button
-		>
-		<button
-			type="button"
-			class="qm-review-card-accept qm-focus-ring"
-			tabindex="-1"
-			aria-keyshortcuts={keyshortcut(REVIEW_KEYS.accept)}
-			onclick={() => answer('accept')}
-			>{t.strings.reviewAccept}<kbd class={{ 'qm-review-card-asked': asked === 'accept' }}
-				>{keycap(REVIEW_KEYS.accept)}</kbd
-			></button
-		>
+		{#if replaces}
+			<span id="{uid}-replaces" class="qm-review-card-note">{t.strings.reviewReplaces}</span>
+		{/if}
+		<span class="qm-review-card-buttons">
+			<button
+				type="button"
+				class={[
+					'qm-review-card-dismiss qm-focus-ring',
+					{ 'qm-review-card-asked': asked === 'dismiss' }
+				]}
+				tabindex="-1"
+				title={keycap(REVIEW_KEYS.dismiss)}
+				aria-keyshortcuts={keyshortcut(REVIEW_KEYS.dismiss)}
+				onclick={() => answer('dismiss')}>{t.strings.reviewDismiss}</button
+			>
+			<button
+				type="button"
+				class={['qm-review-card-accept qm-focus-ring', { quiet: replaces }]}
+				tabindex="-1"
+				aria-keyshortcuts={keyshortcut(REVIEW_KEYS.accept)}
+				onclick={() => answer('accept')}
+				>{t.strings.reviewAccept}<kbd class={{ 'qm-review-card-asked': asked === 'accept' }}
+					>{keycap(REVIEW_KEYS.accept)}</kbd
+				></button
+			>
+		</span>
 	</div>
 </div>
 
@@ -370,6 +386,8 @@
 		position: absolute;
 		z-index: 2;
 		width: max-content;
+		max-width: min(100% - 2 * var(--_qm-space), 100vw - 2 * var(--_qm-space));
+		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space-half);
@@ -413,24 +431,30 @@
 		cursor: pointer;
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-review-card-dismiss {
-		color: var(--_qm-ink-label);
+	.qm-review-card-dismiss,
+	.qm-review-card-accept.quiet {
+		color: var(--_qm-ink-label-raised);
 	}
-	.qm-review-card-dismiss:hover {
+	:is(.qm-review-card-dismiss, .qm-review-card-accept.quiet):hover {
 		background: var(--_qm-surface-hover);
 		color: var(--_qm-ink);
 	}
-	.qm-review-card-accept {
+	/* Accept is the one filled thing on the card, in the accent held as a tint under the
+	   card's own ink: a solid accent is a host's hue at full strength, which in a dark scheme
+	   is the brightest thing on the page. */
+	.qm-review-card-accept:not(.quiet) {
 		padding-inline: var(--_qm-space-3);
-		background: var(--_qm-accent);
-		color: var(--_qm-bg);
+		background: var(--_qm-accent-tint);
+	}
+	.qm-review-card-accept:not(.quiet):hover {
+		background: color-mix(in oklab, var(--_qm-accent) 30%, transparent);
 	}
 	kbd {
 		font: inherit;
 		border-radius: var(--_qm-radius-inner);
 	}
 	/* The press that brought the card asks for another: Accept's key hint rings once, and
-	   Dismiss itself, which shows no key. */
+	   Reject itself, which shows no key. */
 	.qm-review-card-asked {
 		outline: var(--_qm-border-width) solid currentColor;
 		outline-offset: 2px;
@@ -445,24 +469,31 @@
 			outline-offset: 4px;
 		}
 	}
-	.qm-review-card-answers {
+	.qm-review-card-answers,
+	.qm-review-card-buttons {
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
 		gap: var(--_qm-space-half);
 	}
+	/* The two answers stay on one line, under the note where a phone has no room for both. */
+	.qm-review-card-answers {
+		flex-wrap: wrap;
+	}
+	.qm-review-card-was,
 	.qm-review-card-reason {
-		max-width: min(24rem, calc(100vw - 4 * var(--_qm-space-2)));
+		max-width: 18rem;
+		box-sizing: border-box;
 		margin: 0;
 		padding: var(--_qm-space-half) var(--_qm-space-2) 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		color: var(--_qm-ink);
+		overflow-wrap: anywhere;
+	}
+	.qm-review-card-reason {
+		color: var(--_qm-ink-label-raised);
 	}
 	.qm-review-card-note {
 		padding-inline: var(--_qm-space-2);
-		color: var(--_qm-ink-label);
+		white-space: nowrap;
 	}
 	/* Under a finger the keys are no help, and each answer is a tap target. */
 	@media (pointer: coarse), (hover: none) {

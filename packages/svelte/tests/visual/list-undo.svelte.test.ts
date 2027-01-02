@@ -27,6 +27,18 @@ function open(errata: string[]) {
 	return { ...mounted, doc, stored };
 }
 
+describe('Enter on a line that holds nothing', () => {
+	it('adds no line in the middle of the list', async () => {
+		const { target, editor, stored } = open(['abc', '', 'def']);
+		await editor.setCaret({ field: 'document.errata[1]', pos: 0, granularity: 'cluster' });
+		await tick();
+		press(rows(target)[1], 'Enter', { cancelable: true });
+		await settle();
+		expect(stored()).toEqual(['abc', '', 'def']);
+		expect(rows(target)).toHaveLength(3);
+	});
+});
+
 describe('a list’s undo', () => {
 	it('takes a split back, the caret where it was, and redo splits again', async () => {
 		const { target, editor, stored } = open(['abcdef', 'ghi']);
@@ -81,22 +93,38 @@ describe('a list’s undo', () => {
 	});
 
 	it('takes an insert back, and the removal of an empty row', async () => {
-		const { target, editor, stored } = open(['abc']);
+		const { target, editor, stored } = open(['abc', 'def']);
 		await editor.setCaret({ field: 'document.errata[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[0], 'Enter', { cancelable: true });
 		await settle();
-		expect(stored()).toEqual(['abc', '']);
+		expect(stored()).toEqual(['abc', '', 'def']);
 		press(rows(target)[1], 'Backspace', { cancelable: true });
 		await settle();
-		expect(stored()).toEqual(['abc']);
+		expect(stored()).toEqual(['abc', 'def']);
 
 		undo(rows(target)[0]);
 		await settle();
-		expect(stored()).toEqual(['abc', '']);
+		expect(stored()).toEqual(['abc', '', 'def']);
 		undo(rows(target)[1]);
 		await settle();
-		expect(stored()).toEqual(['abc']);
+		expect(stored()).toEqual(['abc', 'def']);
+	});
+
+	it('takes back a row opened at the end and not yet typed in, ahead of any edit', async () => {
+		const { target, editor, stored } = open(['abc', 'def']);
+		press(rows(target)[0], 'ArrowDown', { altKey: true, cancelable: true });
+		await settle();
+		await editor.setCaret({ field: 'document.errata[1]', pos: 3, granularity: 'cluster' });
+		await tick();
+		press(rows(target)[1], 'Enter', { cancelable: true });
+		await settle();
+		expect(rows(target)).toHaveLength(3);
+
+		undo(rows(target)[2]);
+		await settle();
+		expect(rows(target)).toHaveLength(2);
+		expect(stored()).toEqual(['def', 'abc']);
 	});
 
 	it('leaves an edit typed since to the row, and takes the change once the row is back', async () => {

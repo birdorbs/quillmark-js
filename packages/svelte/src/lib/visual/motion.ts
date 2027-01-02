@@ -21,6 +21,13 @@ export function reorderTrips(node: HTMLElement): Animation[] {
 	return node.getAnimations().filter((run) => run.id === RUN_ID);
 }
 
+/** Draw `node` over the slots its trip crosses: the arrow that moved it stands under the pointer,
+ *  and a press there would else land on the slot passing over it. */
+export function leadTrip(node: HTMLElement): void {
+	for (const { effect } of reorderTrips(node))
+		if (effect) node.animate({ zIndex: [1, 1] }, { ...effect.getTiming(), id: RUN_ID });
+}
+
 /**
  * The reorder gesture's arming window, for a keyed list that takes the trip. The
  * reconcile that moves a slot is the trip, and every other reconcile that happens to

@@ -55,13 +55,12 @@
   a quill on disk reaches none of (README §Routes).
 
   `?review` stands another writer's answer over the opened document (`reviewer.ts`): the list
-  `proposalsBetween` makes of it, set once as `review` and cleared once, on Keep. While items
-  are open the workspace paints their projection, and the document stays as it is.
+  `proposalsBetween` makes of it, set once as `review` and left set. While items are open the
+  workspace paints their projection, and the document stays as it is.
 
     seed ─► answer on a copy ─► proposalsBetween(quill, doc, copy) ─► review = items
-    onReviewDrawn ─► the bar's count, and ws.editor.onReviewDrawn
-    bar ─► stepReview / answerReview('all', …) ─► onReview per item, the list untouched
-    Keep ─► review = []
+    reviewBar ─► the editor's own bar, drawn in the strip's box
+    onReviewDrawn ─► ws.editor.onReviewDrawn
     ⌘Z ─► the newest answers taken back ─► onReview reopen
     the answer card, the review keys ─► the editor's own, on the current item
 -->
@@ -203,7 +202,6 @@
 	// What the editor draws of the list: the bar counts and walks this, not the list itself, so
 	// its count and the page agree.
 	let reviewDrawn = $state<ReviewDrawn | undefined>();
-	const previewing = $derived(now?.review === 'shown' ? (reviewDrawn?.open.length ?? 0) : 0);
 
 	// The live session under `?collab=`, and what the strip says of it.
 	let live: Session | undefined;
@@ -453,17 +451,8 @@
 		lastChangeSource = 'remote';
 		ws?.wrote();
 	}
-	// The review bar, built from the public verbs alone: the reference a host copies.
-	function stepReview(dir: 1 | -1): void {
-		void editorRef?.stepReview(dir);
-	}
-	// Its batch buttons keep the focus where it was, so ⌘Z in the editor takes a batch back.
-	function answerAll(action: 'accept' | 'dismiss'): void {
-		editorRef?.answerReview('all', action);
-	}
-	function keepAll(): void {
-		reviewItems = [];
-	}
+	// The review bar is the editor's own, drawn in the box the strip gives it (`reviewBar`).
+	let reviewBarEl = $state<HTMLElement | undefined>();
 	/** On a phone the change is in the editor's pane, so that is the one shown. */
 	function step(way: 'undo' | 'redo'): void {
 		shown = 1;
@@ -475,7 +464,7 @@
 
 	// The render lane, which the preview's canvas paint does not run: a page that paints
 	// can still fail to emit, and the file is where that shows. The file is the
-	// document in hand, a pending edit compiled first, so an open proposal is never in it.
+	// page the preview shows, a pending edit compiled first and every open proposal taken.
 	//
 	// The outcome is read back out on the strip like every other hop, since a harness that
 	// hands over a file and says nothing about it is one instrument short.
@@ -885,52 +874,7 @@
 			>
 			<span class="strip-actions">
 				{#if reviewItems}
-					{@const none = opening || !reviewDrawn?.open.length}
-					<span class="review-bar" role="group" aria-label="Review">
-						{#if previewing}
-							<span class="qm-readout" data-testid="review-previewing"
-								>Previewing {previewing} {previewing === 1 ? 'change' : 'changes'}</span
-							>
-						{/if}
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-previous"
-							disabled={none}
-							onclick={() => stepReview(-1)}>Previous</button
-						>
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-next"
-							disabled={none}
-							onclick={() => stepReview(1)}>Next</button
-						>
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-accept-all"
-							disabled={none}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => answerAll('accept')}>Accept all</button
-						>
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-dismiss-all"
-							disabled={none}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => answerAll('dismiss')}>Dismiss all</button
-						>
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-keep"
-							disabled={!reviewItems.length || !!reviewDrawn?.open.length}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={keepAll}>Keep</button
-						>
-					</span>
+					<span class="review-bar" bind:this={reviewBarEl}></span>
 				{/if}
 				{#if diagnostics}
 					<button
@@ -965,6 +909,7 @@
 							onError={handleError}
 							diagnostics={now.diagnostics}
 							review={reviewItems}
+							reviewBar={() => reviewBarEl}
 							onReviewFocus={(id) => {
 								reviewFocus = id ?? 'none';
 							}}
@@ -1159,7 +1104,7 @@
 		display: none;
 	}
 
-	.strip:not([data-stats]):not(:has(.strip-actions > *)) {
+	.strip:not([data-stats]):not(:has(.strip-actions > :not(.review-bar:empty))) {
 		display: none;
 	}
 
@@ -1176,11 +1121,14 @@
 		}
 	}
 
-	/* The review bar's controls stand together, a cluster inside the cluster. */
-	.review-bar {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--qmh-space-2);
+	/* The review bar's box takes the strip's whole line, and is no part of it while the
+	   editor draws no bar in it. */
+	.strip-actions:has(> .review-bar:not(:empty)),
+	.review-bar:not(:empty) {
+		flex: 1 1 auto;
+	}
+	.review-bar:empty {
+		display: none;
 	}
 
 	/* The split's tracks, the seam they meet at and the width it shows one track at are the

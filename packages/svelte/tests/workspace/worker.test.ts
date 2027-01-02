@@ -92,24 +92,16 @@ describe('a review over a Worker', () => {
 	};
 	const drawn = { open: ['proposal'], outdated: [], undrawn: [] };
 
-	it('is what the preview shows, and a file is still the document', async () => {
-		const { ws, edit, turn, waiting, preview } = await open(proposing(5));
+	it('is what the preview shows, and a file is that page', async () => {
+		const { ws, turn, waiting, preview } = await open(proposing(5));
 		ws.editor.onReviewDrawn(drawn);
 		await turn();
 		expect(ws.state.review).toBe('shown');
 		expect(preview.refresh.mock.lastCall?.[0].pageCount).toBe(5);
 
 		const file = ws.render('pdf');
-		await vi.waitFor(() => expect(waiting()).toEqual(['update']));
+		await vi.waitFor(() => expect(waiting()).toEqual(['render']));
 		await turn();
-		expect(waiting()).toEqual(['render']);
-		// An edit made while the file renders waits for it, or the file would be another document.
-		edit(2);
-		expect(waiting()).toEqual(['render']);
-		await turn();
-		expect(pagesOf((await file)!.bytes)).toBe(1);
-		await turn();
-		expect(ws.state.review).toBe('shown');
-		expect(ws.state.session?.pageCount).toBe(5);
+		expect(pagesOf((await file)!.bytes)).toBe(5);
 	});
 });

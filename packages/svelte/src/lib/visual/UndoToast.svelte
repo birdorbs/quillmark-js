@@ -37,7 +37,7 @@
 		align-items: center;
 		gap: var(--_qm-space-3);
 		padding: var(--_qm-space) var(--_qm-space) var(--_qm-space) var(--_qm-space-3);
-		border: var(--_qm-border-width) solid var(--_qm-border);
+		border: var(--_qm-border-width) solid var(--_qm-border-raised);
 		border-radius: var(--_qm-radius-pill);
 		background: var(--_qm-surface-raised);
 		box-shadow: var(--_qm-lift);

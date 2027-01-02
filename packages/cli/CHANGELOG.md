@@ -10,9 +10,12 @@
 
 ### Fixed
 
+- **The app's menus stand out in dark mode**, on a raised tone with a dark shadow, where they matched the bar behind them and glowed white.
 - **`check` and `render` answer an unknown font with the families the quill has.** Typst files "IBM Plex Sans Condensed" as a width of "IBM Plex Sans", and the hint said to add the file that was already there.
 
 - **A warning repeated across fields names each of them**, up to ten, where it named the first and said how many times it came.
+- **Download and Print carry the number you just typed.** Pressed right after typing, they could send the one before it.
+- **A table keeps to the form's column between phone and desktop widths**, where it stuck out on both sides, and on a phone, where it ran to the screen's edges and left its rows' dots no margin.
 
 ### New
 
@@ -20,6 +23,17 @@
 - **References open over the preview in Quillmark App**, and over the editor on a phone, so a source is added and cited with the text in reach.
 - **`quillmark schema` takes `--json`**, which prints the usual report, with the schema under `schema`.
 - **`web.links` takes a relative address**, such as `../`, so an app laid in a folder of a site links back to it wherever the site is deployed.
+- **An app with `web.save` off asks before it loses work.** The browser asks before a reload or a close takes an edit that was not downloaded.
+- **`web.examples` in `app.yaml` picks the document a template opens on**, as quill names mapped to Markdown files, where a template's own example holds one card of each kind. `build` and `serve` refuse a document that does not fit its template.
+
+### Changed
+
+- **Quillmark App's menus, messages and buttons look like the editor's.** The Download menu, a document's menu and the phone's **⋯** menu have the editor's rows and shadow, the message after a delete is the same light pill, and Download has the corners a field has.
+- **A downloaded file is named for its template**, `Invoice.pdf`, where it carried the quill's name and version. A document you named keeps its name.
+- **The count of fields to fix is underlined, and each press goes to the next one.** After a refused Download or Print it says so: "Fix 1 field to download".
+- **A file, a picture or a link the app refuses is said in red**, where it read as a hint, and what a visitor reads calls a quill a template.
+- **An app that does not load says so and offers Try again**: "The page didn't load. Check your connection.", with the connection named only where it is the cause. Where the form is up and only the preview failed, what was typed stays. The engine's own words show to authors alone, and a visitor's go to the browser's console.
+- **The starter letter says what it adds.** Its empty body reads "Just your message, since the greeting and signature are added for you.", and the date's help says what the page prints.
 
 ## v0.213.0 - 2026-12-27
 

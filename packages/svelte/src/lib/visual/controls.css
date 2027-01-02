@@ -1,5 +1,5 @@
 /* The control recipes more than one component draws: the focus ring, the box a
- typed value sits in, the unboxed glyph, the add strip, and the chip. They live here
+ typed value sits in, the unboxed glyph, the add, and the chip. They live here
  rather than per component because Svelte scopes a `<style>` block to the component
  that owns the markup: a component that carries a shared class without also carrying
  its rule ships unstyled, and nothing raises it.
@@ -66,8 +66,7 @@
 :where(.qm-control-box),
 :where(.qm-input),
 :where(.qm-prose),
-:where(.qm-icon-btn),
-:where(.qm-add-affordance) {
+:where(.qm-icon-btn) {
 	font: inherit;
 	font-size: var(--_qm-text-body);
 }
@@ -119,6 +118,18 @@
 		inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active),
 		var(--_qm-rise);
 }
+/* A record's cell that takes several lines stands two tall, as a field does (`ProseField`). A
+ cell of a table and a row of a list are lines, and stand at one. */
+:where(
+	.qm-object:not(.qm-object-bare)
+		> .qm-object-grid
+		> .qm-object-prop
+		> .qm-prop-stack
+		> .qm-control-box
+		> .ProseMirror[aria-multiline='true']
+) {
+	min-height: calc(2em * var(--_qm-leading-body));
+}
 /* A field of many parts, raised as one box: a list, a table, a matrix. Its label stands
  over it, its parts are lines inside it, and a control inside it that draws a box of its
  own draws the edge alone. */
@@ -140,10 +151,18 @@
  fill, so the field the message is about is the one that changed. The message stays
  beside it: colour is never the whole of the state. */
 :where(
-	:is(.qm-field-stack, .qm-prop-stack):has(> .qm-diag-list .error) :is(.qm-control-box, .qm-input)
+	:is(.qm-field-stack, .qm-prop-stack):is(:has(> .qm-diag-list .error), [data-refused])
+		:is(.qm-control-box, .qm-input)
 ) {
 	box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
 	background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
+}
+/* The keyboard's ring stands outside that edge, so the two marks each show whole. */
+:where(
+	:is(.qm-field-stack, .qm-prop-stack):is(:has(> .qm-diag-list .error), [data-refused])
+		:is(.qm-control-box, .qm-input)
+):where(.qm-focus-ring, .qm-focus-ring-within) {
+	outline-offset: 0;
 }
 /* What a form control adds over the box: it does not fill its row on its own. */
 :where(.qm-input) {
@@ -186,7 +205,7 @@
  stretches one of these to its row gets a width the padding sits inside.
 
  Every button family is named here rather than opting in through a marker: a
- glyph, an add strip and a chip are not sometimes flat, so a class they could be
+ glyph, an add and a chip are not sometimes flat, so a class they could be
  built without is a class one of them will eventually miss.
 
  The type half is the shared rule above, which both families are named in; what
@@ -200,7 +219,6 @@
  own block: the tips foot takes the label rung, which is that surface's decision,
  not the family's. */
 :where(.qm-icon-btn),
-:where(.qm-add-affordance),
 :where(.qm-chip) {
 	line-height: 1;
 	box-sizing: border-box;
@@ -216,15 +234,14 @@
  `:hover` on the last element tapped, and the fill would stay on it until the next tap
  lands elsewhere. */
 @media (hover: hover) {
-	:where(.qm-icon-btn:hover:not(:disabled)),
-	:where(.qm-add-affordance:hover:not(:disabled)),
+	:where(.qm-icon-btn:hover:not(:disabled, [aria-disabled='true'])),
 	:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
 		background: var(--_qm-surface-hover);
 	}
 }
 :where(.qm-icon-btn:disabled),
-:where(.qm-add-affordance:disabled),
 :where(.qm-chip:disabled),
+:where(.qm-icon-btn[aria-disabled='true']),
 :where(.qm-chip[aria-disabled='true']) {
 	opacity: var(--_qm-opacity-idle);
 	cursor: default;
@@ -240,27 +257,14 @@
 	padding: var(--_qm-space-half) var(--_qm-space);
 }
 
-/* An add strip: the between-card trigger. A pill rather than the inner radius,
- because it fills on hover instead of tinting ink: it rests unfilled on
- `--_qm-opacity-idle`, so a hover shifting ink alone would have little to shift.
- The recede ladder itself stays with the caller: it is driven by the strip's own
- hover/focus state. The array's add is a chip. */
-:where(.qm-add-affordance) {
-	border-radius: var(--_qm-radius-pill);
-	transition:
-		opacity var(--_qm-duration-fast) var(--_qm-ease-reverse),
-		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-}
-
 /* A well spans and sinks. A chip hugs, and like every button it rests unfilled:
  the fill arrives on hover. Named (a label) or unnamed (the glyph is the name) —
  the array's add and the card header's reorder/delete. The card's own radius: a
  chip sits on the card, where a well takes the inner because it is cut into it. A
- glyph riding another plane stays `.qm-icon-btn`; a gap that is the insertion
- stays `.qm-add-affordance`.
+ glyph riding another plane stays `.qm-icon-btn`.
 
- Ink is the label rung at rest and the body rung under the pointer, the same
- ladder the add strip takes: a chip that sat at `--_qm-ink` read as a written
+ Ink is the label rung at rest and the body rung under the pointer, since
+ a chip that sat at `--_qm-ink` read as a written
  value. */
 :where(.qm-chip) {
 	font: inherit;
@@ -275,12 +279,10 @@
 		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 		color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
-:where(.qm-add-affordance),
 :where(.qm-chip) {
 	color: var(--_qm-ink-label);
 }
 @media (hover: hover) {
-	:where(.qm-add-affordance:hover:not(:disabled)),
 	:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
 		color: var(--_qm-ink);
 	}
@@ -317,6 +319,25 @@
 	min-width: var(--_qm-tap-min);
 	height: var(--_qm-tap-min);
 	transform: translate(-50%, -50%);
+}
+
+/* A list's add, below the box it adds to (INVARIANTS §"A box holds content, and the add
+ stands below it"): the chip at the label line's own type, its pad given back so the `+`
+ stands on the box's edge. The row is as tall as the chip's target, which so reaches over
+ no row of the box. It is words, so it rests at the label ink in full, where a glyph beside
+ a row rests at the rest rung: a text control's floor is WCAG 1.4.3's 4.5:1. */
+:where(.qm-add-below) {
+	display: flex;
+	align-items: center;
+	gap: var(--_qm-space-2);
+	min-height: var(--_qm-tap-min);
+	margin-inline-start: calc(-1 * var(--_qm-space));
+}
+:where(.qm-add-below > .qm-chip) {
+	padding: 0 var(--_qm-space);
+	font-weight: var(--_qm-weight-mid);
+	line-height: var(--_qm-leading-tight);
+	border-radius: var(--_qm-radius-inner);
 }
 
 /* What opens a row in place: a solid triangle, turned down while it is open, on a record
@@ -390,7 +411,7 @@
 	}
 }
 
-/* A floating list of choices: the enum's listbox and the card stack's kind menu.
+/* A floating list of choices: the enum's listbox and the menu a text's `/`, `@` and `#` open.
  Both portal into the nearest `[data-qm-root]`, and both are picked from, so the
  surface (its edge, its inset, its ink) and the item (its pad, its radius, the
  rung a highlight fills with) are one recipe rather than two that agree until one
@@ -423,7 +444,7 @@
  too: every floating surface holds its contents one rung in. */
 :where(.qm-menu-surface) {
 	padding: var(--_qm-space);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-raised);
 	box-shadow: var(--_qm-lift);
@@ -478,7 +499,7 @@
 	background: var(--_qm-surface-popover);
 	backdrop-filter: blur(var(--_qm-blur));
 	-webkit-backdrop-filter: blur(var(--_qm-blur));
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	box-shadow: var(--_qm-lift);
 	animation: qm-pop-in var(--_qm-duration-fast) var(--_qm-ease-reverse);
@@ -530,16 +551,14 @@
 	:where(.qm-tile) {
 		border: var(--_qm-border-width) solid CanvasText;
 	}
-	:where(.qm-chip),
-	:where(.qm-add-affordance) {
+	:where(.qm-chip) {
 		border: var(--_qm-border-width) solid ButtonText;
 	}
 	:where(.qm-icon-btn),
-	:where(.qm-add-affordance),
 	:where(.qm-chip) {
 		opacity: 1;
 	}
-	:where(.qm-icon-btn, .qm-chip, .qm-add-affordance):where(:disabled, [aria-disabled='true']) {
+	:where(.qm-icon-btn, .qm-chip):where(:disabled, [aria-disabled='true']) {
 		color: GrayText;
 	}
 	:where(.qm-menu-item[data-highlighted]) {

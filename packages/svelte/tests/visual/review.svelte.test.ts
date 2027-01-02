@@ -8,6 +8,7 @@ import type { Document } from '@quillmark/wasm';
 import type { ReviewItem } from '$lib/visual';
 import { cut } from '../helpers/fixtures.js';
 import {
+	deleteCard,
 	openField,
 	press,
 	settle,
@@ -97,7 +98,7 @@ describe('a removed card’s step', () => {
 	it('leaves a removed card the key’s once an answer given over it is taken back', () => {
 		const r = review((doc) => [{ id: 'r1', field: doc.pathFor('columns'), after: 2 }]);
 		const before = r.doc.toMarkdown();
-		r.target.querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
+		deleteCard(r.target);
 		flushSync();
 		const without = r.doc.toMarkdown();
 		r.editor.answerReview(['r1'], 'accept');

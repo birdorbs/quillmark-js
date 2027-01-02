@@ -1,5 +1,5 @@
 // What the panel of a reference to one work holds in place of its markdown (`inline-atoms.ts`): the
-// page, and whether the sentence names its authors. They spell the reference as the engine does and
+// page, whether the sentence names its authors, and a way to the work itself. The first two spell the reference as the engine does and
 // hand it to the panel's own commit, which has the engine read it back.
 import { islandSource, type RefProps } from './islands.js';
 import type { AtomStrings } from './inline-atoms.js';
@@ -10,10 +10,11 @@ export class RefControls {
 	readonly #detail = document.createElement('input');
 	readonly #prose = document.createElement('input');
 	readonly #proseName = document.createElement('span');
+	readonly #edit = document.createElement('button');
 	#props: RefProps | undefined;
 
-	/** `commit` is run as a control settles. */
-	constructor(commit: () => void) {
+	/** `commit` is run as a control settles, and `edit` to open the work `key` names. */
+	constructor(commit: () => void, edit: (key: string) => void) {
 		this.dom.className = 'qm-ref-controls';
 		this.#detail.className = 'qm-input qm-focus-ring';
 		this.#prose.type = 'checkbox';
@@ -26,7 +27,10 @@ export class RefControls {
 		});
 		const prose = document.createElement('label');
 		prose.append(this.#prose, this.#proseName);
-		this.dom.append(this.#detail, prose);
+		this.#edit.type = 'button';
+		this.#edit.className = 'qm-ref-edit qm-focus-ring';
+		this.#edit.addEventListener('click', () => edit(this.#props!.items[0]!.key));
+		this.dom.append(this.#detail, prose, this.#edit);
 	}
 
 	/** Stand on `props`, a reference to one work, or on none, hidden. What is being typed stays. */
@@ -36,6 +40,7 @@ export class RefControls {
 		this.#detail.placeholder = strings.referenceDetail;
 		this.#detail.setAttribute('aria-label', strings.referenceDetail);
 		this.#proseName.textContent = strings.referenceInSentence;
+		this.#edit.textContent = strings.referenceEdit;
 		const typing = this.dom.ownerDocument.activeElement === this.#detail;
 		const typed = this.#detail.value;
 		this.restore();

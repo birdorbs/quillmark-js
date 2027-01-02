@@ -7,9 +7,13 @@ import type { Document, Quill } from '@quillmark/wasm';
 import { cut, example } from '../helpers/fixtures.js';
 import {
 	field,
+	lineHandle,
 	mountEditor,
 	paste,
+	pickRow,
 	press,
+	removeRow,
+	rowMenu,
 	settle,
 	typeLeaf,
 	unmountAll
@@ -33,6 +37,8 @@ const nameText = (t: HTMLElement, k: number) => nameCell(t, k).textContent;
 const count = (t: HTMLElement) => t.querySelector('.qm-array-count')?.textContent;
 const addChip = (t: HTMLElement) => t.querySelector<HTMLButtonElement>('.qm-add-el')!;
 
+const tableRows = (t: HTMLElement) => [...t.querySelectorAll<HTMLElement>('.qm-array-table-row')];
+
 describe('an array<object> declaring ui.layout: table', () => {
 	it('draws a header of column labels and a row of ordinary controls per element', () => {
 		const doc = example(q);
@@ -55,27 +61,30 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(row.querySelectorAll('.qm-field-label')).toHaveLength(0);
 	});
 
-	it('inserts a row below on Enter, keeping the column, and removes an empty row on Backspace', async () => {
+	it('goes down the column on Enter and adds a row from the last, which Backspace takes back while empty', async () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
+		const drawn = () => t.querySelectorAll('.qm-array-table-row').length;
+		const was = doc.toMarkdown();
+
 		press(nameCell(t, 0), 'Enter');
 		await settle();
-		expect(rows(q, doc)).toHaveLength(3);
-		expect(rows(q, doc)[1]).toEqual({});
-		expect(t.querySelectorAll('.qm-array-table-row')).toHaveLength(3);
-		// Enter keeps its column: the new row's name cell takes the caret.
+		expect(drawn()).toBe(2);
 		expect(document.activeElement).toBe(nameCell(t, 1));
-
-		// Empty in every cell and empty under the caret: a deliberate press removes it.
-		press(nameCell(t, 1), 'Backspace');
+		press(nameCell(t, 1), 'Enter');
 		await settle();
-		expect(rows(q, doc)).toHaveLength(2);
-		expect(rows(q, doc)[1].name).toBe('Jim Helvetica');
+		expect(drawn()).toBe(3);
+		expect(document.activeElement).toBe(nameCell(t, 2));
+
+		press(nameCell(t, 2), 'Backspace');
+		await settle();
+		expect(drawn()).toBe(2);
+		expect(document.activeElement).toBe(nameCell(t, 1));
+		expect(doc.toMarkdown()).toBe(was);
 	});
 
-	const removes = (t: HTMLElement) => [...t.querySelectorAll<HTMLElement>('.qm-remove')];
 	/** Three named rows, one more than the example. */
 	async function three(extra = {}) {
 		const doc = example(q);
@@ -86,10 +95,6 @@ describe('an array<object> declaring ui.layout: table', () => {
 		typeLeaf(nameCell(t, 2), 'Kelly Kerning');
 		return { ...mounted, doc, t };
 	}
-	const pointer = (el: HTMLElement) => {
-		el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-		el.click();
-	};
 	const undoKey = async (redo = false) => {
 		press(document.activeElement as HTMLElement, 'z', {
 			ctrlKey: true,
@@ -99,12 +104,12 @@ describe('an array<object> declaring ui.layout: table', () => {
 		await settle();
 	};
 
-	it('lands a remove on the remove of the row that took its place, and a redo of it there too', async () => {
+	it('lands a removal on the row that took its place, and a redo of it there too', async () => {
 		const { t, doc } = await three();
-		removes(t)[1]!.click();
+		removeRow(t, 1);
 		await settle();
 		expect(nameText(t, 1)).toBe('Kelly Kerning');
-		expect(document.activeElement).toBe(removes(t)[1]);
+		expect(document.activeElement).toBe(tableRows(t)[1]);
 
 		await undoKey();
 		expect(document.activeElement).toBe(nameCell(t, 1));
@@ -112,20 +117,63 @@ describe('an array<object> declaring ui.layout: table', () => {
 		nameCell(t, 0).focus();
 		await undoKey(true);
 		expect(rows(q, doc)).toHaveLength(2);
-		expect(document.activeElement).toBe(removes(t)[1]);
+		expect(document.activeElement).toBe(tableRows(t)[1]);
 
-		removes(t)[1]!.click();
+		removeRow(t, 1);
 		await settle();
-		expect(document.activeElement).toBe(removes(t)[0]);
-		removes(t)[0]!.click();
+		expect(document.activeElement).toBe(tableRows(t)[0]);
+		removeRow(t, 0);
 		await settle();
+		expect(rows(q, doc)).toEqual([]);
+		expect(document.activeElement).toBe(nameCell(t, 0));
+	});
+
+	it('keeps an added row once the focus leaves, unwritten until a cell of it is changed', async () => {
+		const doc = example(q);
+		const t = table(mountEditor(q, doc).target);
+		const drawn = () => t.querySelectorAll('.qm-array-table-row').length;
+		const left = () => new Promise((done) => setTimeout(done));
+		const was = doc.toMarkdown();
+
+		addChip(t).click();
+		await settle();
+		expect(document.activeElement).toBe(nameCell(t, 2));
+		(document.activeElement as HTMLElement).blur();
+		await left();
+		await settle();
+		expect(drawn()).toBe(3);
+		expect(doc.toMarkdown()).toBe(was);
+
+		const leaf = nameCell(t, 2);
+		addChip(t).click();
+		await settle();
+		expect(drawn()).toBe(3);
+		expect(document.activeElement).toBe(leaf);
+
+		removeRow(t, 2);
+		await settle();
+		expect(drawn()).toBe(2);
+		expect(doc.toMarkdown()).toBe(was);
 		expect(document.activeElement).toBe(addChip(t));
 	});
 
-	it('goes back up the list on Backspace in an empty row, and on its redo', async () => {
-		const t = table(mountEditor(q, example(q)).target);
-		press(nameCell(t, 0), 'Enter');
+	it('writes an added row once a cell of it is changed, keeping its leaf', async () => {
+		const doc = example(q);
+		const t = table(mountEditor(q, doc).target);
+		press(nameCell(t, 1), 'Enter');
 		await settle();
+		const leaf = nameCell(t, 2);
+		typeLeaf(leaf, 'Kelly Kerning');
+		expect(rows(q, doc)).toHaveLength(3);
+		expect(nameCell(t, 2)).toBe(leaf);
+	});
+
+	it('goes back up the list on Backspace in an empty row, and on its redo', async () => {
+		const doc = example(q);
+		const [first, last] = rows(q, doc);
+		doc.unchecked.storeField({ field: 'contributors' }, [first, {}, last]);
+		const t = table(mountEditor(q, doc).target);
+		nameCell(t, 1).focus();
 		press(nameCell(t, 1), 'Backspace');
 		await settle();
 		expect(document.activeElement).toBe(nameCell(t, 0));
@@ -135,18 +183,49 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(document.activeElement).toBe(nameCell(t, 0));
 	});
 
+	it('takes a row out from a cell by ⌘/Ctrl+Backspace, once the cell has no text before the caret', async () => {
+		const { t, doc, editor } = await three();
+		const chord = { ctrlKey: true, cancelable: true };
+		await editor.setCaret({ field: 'document.contributors[1].name', pos: 3 });
+		await settle();
+		press(nameCell(t, 1), 'Backspace', chord);
+		await settle();
+		expect(rows(q, doc)).toHaveLength(3);
+
+		await editor.setCaret({ field: 'document.contributors[1].name', pos: 0 });
+		await settle();
+		press(nameCell(t, 1), 'Backspace', chord);
+		await settle();
+		expect(rows(q, doc)).toHaveLength(2);
+		expect(nameText(t, 1)).toBe('Kelly Kerning');
+		expect(document.activeElement).toBe(nameCell(t, 1));
+	});
+
 	it('names a row the focus landed in unmarked after a press, and marked after a key', async () => {
 		const { t, active } = await three();
-		pointer(removes(t)[0]!);
+		tableRows(t)[0].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		removeRow(t, 0);
 		await settle();
-		expect(document.activeElement).toBe(removes(t)[0]);
+		expect(document.activeElement).toBe(tableRows(t)[0]);
 		expect(active.at(-1)).toMatchObject({ field: 'document.contributors[0]', unmarked: true });
 
-		// A key on the remove is the keyboard's: the row it moves is marked where it goes.
-		press(removes(t)[0]!, 'ArrowDown', { altKey: true });
+		// A key on the row is the keyboard's: the row it moves is marked where it goes.
+		press(tableRows(t)[0], 'ArrowDown', { altKey: true });
 		await settle();
 		expect(active.at(-1)?.field).toBe('document.contributors[1]');
 		expect(active.at(-1)?.unmarked).toBeUndefined();
+	});
+
+	it('adds a row on either side of the one whose menu is open, and offers neither at the cap', async () => {
+		const doc = example(q);
+		const t = table(mountEditor(q, doc).target);
+		expect(lineHandle(t)).toBeNull();
+		pickRow(t, 1, S.tableAddAbove);
+		await settle();
+		expect(nameText(t, 0)).toBe('Dwight Space');
+		expect(nameText(t, 2)).toBe('Jim Helvetica');
+		expect(document.activeElement).toBe(nameCell(t, 1));
+		expect(rowMenu(t, 0).map((el) => el.textContent)).toEqual([S.tableDeleteLine]);
 	});
 
 	it('keeps a row whose other cells are filled, however empty the caret is', async () => {
@@ -198,6 +277,7 @@ describe('an array declaring max:', () => {
 
 		addChip(t).click();
 		flushSync();
+		typeLeaf(nameCell(t, 2), 'Kelly Kerning');
 		expect(rows(q, doc)).toHaveLength(3);
 		expect(count(t)).toBe(S.arrayCount(3, 3));
 		expect(addChip(t).disabled).toBe(true);
@@ -207,7 +287,7 @@ describe('an array declaring max:', () => {
 		await settle();
 		expect(rows(q, doc)).toHaveLength(3);
 
-		[...t.querySelectorAll<HTMLButtonElement>('.qm-row-btn.qm-remove')].at(-1)!.click();
+		removeRow(t, 2);
 		flushSync();
 		expect(rows(q, doc)).toHaveLength(2);
 		expect(count(t)).toBe(S.arrayCount(2, 3));

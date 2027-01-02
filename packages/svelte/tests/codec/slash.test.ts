@@ -77,14 +77,12 @@ describe('the vocabulary is the block shapes a pick fills', () => {
 		typeAt(field, view, 0, '/');
 		expect(state()?.items).toEqual([
 			'heading',
-			'subheading',
 			'list',
 			'numbered-list',
 			'quote',
 			'code',
 			'table',
 			'equation',
-			'inline-equation',
 			'footnote'
 		]);
 		field.destroy();
@@ -274,6 +272,65 @@ describe('a pick lands in the container the caret was writing in', () => {
 		// The caret lands in the fresh cell all the same.
 		const focused = (field as FieldController & LeafViews).focusedView();
 		expect((field as FieldController & LeafViews).nestedViews()).toContain(focused);
+		field.destroy();
+	});
+});
+
+describe('a press on the empty line’s hint', () => {
+	const hint = (view: EditorView) => view.dom.querySelector<HTMLButtonElement>('.qm-slash-hint')!;
+
+	it('opens the menu with nothing written, and a second press or Escape leaves nothing', () => {
+		const { field, view, state, commits } = leaf('');
+		field.setCaret(0);
+		type(view, '/');
+		const typed = state()?.items;
+		type(view, 'x');
+		view.dispatch(view.state.tr.delete(1, 3));
+
+		const before = commits();
+		hint(view).click();
+		expect(state()).toMatchObject({ items: typed, query: '' });
+		hint(view).click();
+		expect(state()).toBeUndefined();
+		hint(view).click();
+		press(view, 'Escape');
+		expect(state()).toBeUndefined();
+		expect(field.getContent().text).toBe('');
+		expect(commits()).toBe(before);
+		field.destroy();
+	});
+
+	it('takes what is typed next as the query, which a pick consumes', () => {
+		const { field, view, state } = leaf('');
+		field.setCaret(0);
+		hint(view).click();
+		type(view, 'head');
+		expect(state()?.items).toEqual(['heading']);
+		press(view, 'Enter');
+		expect(view.state.doc.toString()).toBe('doc(heading)');
+		field.destroy();
+	});
+
+	it('keeps words that name no command, and ends at a space', () => {
+		const { field, view, state } = leaf('');
+		field.setCaret(0);
+		hint(view).click();
+		type(view, 'Dear');
+		expect(state()?.items).toEqual([]);
+		type(view, ' ');
+		expect(state()).toBeUndefined();
+		expect(field.getContent().text).toBe('Dear ');
+		field.destroy();
+	});
+
+	it('ends with the line, where a key takes it into the one above', () => {
+		const { field, view, state } = leaf('alpha');
+		field.setCaret(5);
+		press(view, 'Enter');
+		hint(view).click();
+		expect(state()).toBeDefined();
+		view.dispatch(view.state.tr.join(view.state.selection.$from.before()));
+		expect(state()).toBeUndefined();
 		field.destroy();
 	});
 });

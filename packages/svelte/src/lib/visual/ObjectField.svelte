@@ -122,6 +122,8 @@
 		/** Raw keydown off a text or prose cell, for a row whose own keys run through its
 		 * cells: the table's Enter and Backspace ({@link ArrayField}). */
 		onCellKey?: (e: KeyboardEvent, key: string) => void;
+		/** Enter settled a number cell, whose own keydown never leaves it. */
+		onCellEnter?: (key: string) => void;
 		/** The diagnostics routed into this subform, each with its steps still to walk:
 		 * one naming a property draws under that property's control, and one naming
 		 * nothing this subform holds draws at its foot (`diagnostics.ts`). */
@@ -150,6 +152,7 @@
 		flat = false,
 		placed = false,
 		onCellKey,
+		onCellEnter,
 		diagnostics,
 		optionAllowed,
 		enumDisallowed,
@@ -368,7 +371,7 @@
 						figure: bare && kind === 'number',
 						words: bare && kind === 'prose',
 						mark: bare && (kind === 'boolean' || kind === 'date'),
-						stated: !!own?.length || (!handsDown && !!reviewHere?.length),
+						stated: !!own?.length,
 						'qm-prop-full': isContainer(kind),
 						'qm-prop-wide': block || (!isContainer(kind) && placements?.get(key)?.span === 'full')
 					}
@@ -392,7 +395,10 @@
 				<!-- The control and its diagnostics share the control's track, as `Field`'s stack
 				     does: the property's subgrid holds two tracks, so a third child would land on
 				     the control. -->
-				<div class="qm-prop-stack">
+				<div
+					class="qm-prop-stack"
+					data-refused={bare && own?.some((d) => d.severity === 'error') ? '' : undefined}
+				>
 					{#if kind === 'enum'}
 						<EnumField
 							label={named}
@@ -421,6 +427,7 @@
 							fallback={textDefault(sub)}
 							placeholder={ghostOf(key, sub)}
 							onCommit={(v) => commitProp(key, v)}
+							onEnter={onCellEnter ? () => onCellEnter(key) : undefined}
 						/>
 					{:else if kind === 'boolean'}
 						<BooleanField
@@ -568,7 +575,7 @@
 							onCommit={(v) => commitProp(key, v)}
 						/>
 					{/if}
-					<DiagnosticList diagnostics={own} />
+					{#if !bare}<DiagnosticList diagnostics={own} />{/if}
 					{#if !handsDown}
 						<ReviewRows
 							entries={worded ? reviewHere?.filter((e) => !ownItems.includes(e.item)) : reviewHere}
@@ -578,6 +585,17 @@
 			</div>
 		{/each}
 	</div>
+	{#if bare}
+		<!-- A column is too narrow for a sentence, so what is wrong with a cell runs under its
+		     row, the cell keeping the mark. -->
+		{#each entries as [key, sub] (key)}
+			<DiagnosticList
+				diagnostics={routed.below.get(key)?.map((d) => d.diagnostic)}
+				cellOf={() => fieldTitle(key, sub)}
+				stackOf={() => propCells().find((cell) => cell.dataset.qmProp === key)}
+			/>
+		{/each}
+	{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} />
 </div>
@@ -694,13 +712,13 @@
 	   structures, and with the header what says the
 	   cells under it are a table's. It is a field's edge at rest, the line between two
 	   blanks on a form, so a table and the fields round it are drawn in one line. It runs
-	   on across the remove's track, over its slab, so the table ends on the edge the
+	   on across the end track, over its slab, so the table ends on the edge the
 	   fields above it end on. */
 	.qm-object-bare::before {
 		content: '';
 		position: absolute;
 		z-index: 2;
-		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--_qm-tap-min)));
+		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--table-end)));
 		inset-block-start: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
 		height: var(--_qm-border-width);
 		background: var(--_qm-well-edge);
@@ -728,8 +746,7 @@
 	   well"), and the pointer leaves it so: the row's wash and controls already say which
 	   row is in use, and an edge drawn at a cell's own height falls short beside a
 	   wrapped neighbour. The focus draws its cell's edge and lifts it to the raised plane
-	   over the row's wash, and a cell with a state, a diagnostic
-	   or a review item, keeps the whole box at rest. A listbox open off a cell holds
+	   over the row's wash, and a cell with a diagnostic keeps the whole box at rest. A listbox open off a cell holds
 	   the focus itself, so the trigger says it by `aria-expanded`.
 
 	   The focus is the cell's, not its control's: the edge and the plane take the
@@ -738,7 +755,8 @@
 	   a spreadsheet would. The control stays its own size inside it, so its text stays on
 	   the row's first line. */
 	.qm-object-bare .qm-object-prop:not(.stated) :global(:is(.qm-input, .qm-control-box)) {
-		background: transparent;
+		/* The colour alone: a proposed row's tint is the box's background image. */
+		background-color: transparent;
 		box-shadow: none;
 	}
 	.qm-object-bare .qm-object-prop:not(.stated) {
@@ -757,6 +775,40 @@
 		)
 		:global(:is(.qm-input, .qm-control-box)) {
 		box-shadow: none;
+	}
+	/* Under the keyboard the ring takes the same shape and stands in the edge's place, so a
+	   cell in a taller row is one box however the focus reached it. */
+	.qm-object-bare
+		.qm-object-prop:not(.stated, :global([data-qm-pointer] *)):has(
+			:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true']))
+		) {
+		box-shadow: none;
+		outline: var(--_qm-ring);
+		outline-offset: calc(-1 * var(--_qm-ring-width));
+	}
+	.qm-object-bare
+		.qm-object-prop:not(.stated, :global([data-qm-pointer] *))
+		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
+		outline: none;
+	}
+	/* A proposal on a cell tints the cell, its whole track at the row's height and no box in
+	   it, so a changed cell and a row a proposal adds (`ArrayField`) are one flat tint in the
+	   table's own lines. The mark a control takes outside a table is not drawn. */
+	.qm-object-bare .qm-object-prop:has(:global([data-qm-proposed])) {
+		border-radius: 0;
+		background: var(--_qm-review-tint);
+	}
+	.qm-object-bare .qm-object-prop:has(:global([data-qm-proposed-lit])) {
+		background: var(--_qm-review-lit);
+	}
+	.qm-object-bare .qm-object-prop :global([data-qm-proposed])::after {
+		content: none;
+	}
+	@media (forced-colors: active) {
+		.qm-object-bare .qm-object-prop:has(:global([data-qm-proposed])) {
+			outline: var(--_qm-border-width) solid Highlight;
+			outline-offset: calc(-1 * var(--_qm-border-width));
+		}
 	}
 	/* A cell of words is its column's floor at its longest word, so a narrow table
 	   scrolls before it breaks one. */
@@ -790,9 +842,17 @@
 	.qm-object-bare .qm-object-prop.figure :global(.qm-number-review) {
 		justify-content: flex-end;
 	}
-	/* What the row could not hand down stands across it: a diagnostic in the first
-	   column alone would read as that column's. */
+	/* A row's messages stand across it, at the width of the table in view, and take no part in
+	   its columns' widths. */
 	.qm-object-bare > :global(.qm-diag-list) {
 		grid-column: 1 / -1;
+		position: sticky;
+		inset-inline-start: 0;
+		width: 0;
+		min-width: min(100%, 100cqi);
+		box-sizing: border-box;
+		padding: var(--_qm-inset-control);
+		padding-block-start: 0;
+		overflow-wrap: anywhere;
 	}
 </style>

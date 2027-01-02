@@ -13,7 +13,7 @@ const press = (el: Element): boolean =>
 const key = (el: Element, k: string): boolean =>
 	el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
-it('marks a press anywhere in the document, keeps it through typing, and clears it on Tab or a key on a button', () => {
+it('marks a press anywhere in the document, keeps it through typing, and clears it on a Tab that moves the focus or a key on a button', () => {
 	const root = document.createElement('div');
 	const outside = document.createElement('button');
 	document.body.append(root, outside);
@@ -25,7 +25,13 @@ it('marks a press anywhere in the document, keeps it through typing, and clears 
 	key(root, 'a');
 	key(root, 'Enter');
 	expect(root.hasAttribute('data-qm-pointer')).toBe(true);
-	key(outside, 'Tab');
+	key(root, 'Tab');
+	key(root, 'a');
+	outside.focus();
+	expect(root.hasAttribute('data-qm-pointer')).toBe(true);
+	outside.blur();
+	key(root, 'Tab');
+	outside.focus();
 	expect(root.hasAttribute('data-qm-pointer')).toBe(false);
 
 	const button = root.appendChild(document.createElement('button'));

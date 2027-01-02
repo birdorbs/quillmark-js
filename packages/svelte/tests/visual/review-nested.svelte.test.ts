@@ -199,6 +199,33 @@ schema:
 	);
 });
 
+describe('a record a proposal adds to a list', () => {
+	it('opens from its summary onto the record it would add, which takes no input and enters nothing', async () => {
+		const r = nested(
+			(doc) => [
+				{
+					id: 'add',
+					field: `${doc.pathFor('appendices')}[1]`,
+					after: { title: 'Index', entries: [] }
+				}
+			],
+			(doc) => void q.writer(doc).set('appendices', [{ title: 'Sources', entries: [] }])
+		);
+		await settle();
+		const added = markOf(openField(r.target, documentCard, 'appendices'), 'add')!;
+		const summary = added.querySelector<HTMLButtonElement>('.qm-element-summary')!;
+		expect(summary.closest('[inert]')).toBeNull();
+		expect(added.querySelector('[data-qm-prop="title"]')).toBeNull();
+		summary.click();
+		flushSync();
+		expect(summary.getAttribute('aria-expanded')).toBe('true');
+		const title = added.querySelector('[data-qm-prop="title"]')!;
+		expect(title.closest('[inert]')).not.toBeNull();
+		expect(title.textContent).toContain('Index');
+		expect(r.doc.getStored('appendices')).toHaveLength(1);
+	});
+});
+
 describe('a place inside a collapsed row', () => {
 	const seed = (doc: Document): void =>
 		void q.writer(doc).set('appendices', [

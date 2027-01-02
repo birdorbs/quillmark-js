@@ -5,13 +5,17 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { merge, type Edit } from '$lib/visual/merge.js';
+import { type as typeKeys } from '../codec/_util.js';
 import { cut, example } from '../helpers/fixtures.js';
 import {
+	deleteCard,
 	field,
 	leaf,
 	mountEditor,
+	mountInner,
 	paste,
 	press,
+	removeRow,
 	settle,
 	type,
 	typeLeaf,
@@ -39,6 +43,24 @@ function open(doc: Document = example(q)) {
 }
 
 describe('the document’s history', () => {
+	it('takes back the list a typed marker made and leaves the marker', async () => {
+		const doc = example(q);
+		const { editor } = mountInner(q, doc);
+		await editor.insertCard('section', 0);
+		await settle();
+		await editor.setCaret({ field: 'cards.section[0].body', pos: 0 });
+		await settle();
+		const { view } = editor.getActiveLeaf()!.views;
+		typeKeys(view, '- ');
+		await settle();
+		expect(view.state.doc.firstChild!.type.name).toBe('bullet_list');
+		const list = doc.toMarkdown();
+		await key(view.dom);
+		expect(view.state.doc.textContent).toBe('- ');
+		await key(view.dom, true);
+		expect(doc.toMarkdown()).toBe(list);
+	});
+
 	it('takes edits of every kind back in the order they were made, and makes them again', async () => {
 		const { target, doc, editor, slots, can } = open();
 		const states = [doc.toMarkdown()];
@@ -51,7 +73,7 @@ describe('the document’s history', () => {
 		await did(() => typeLeaf(field(target, 'Title'), 'One'));
 		await did(() => type(field(target, 'Columns').querySelector('input')!, '2'));
 		await did(() => typeLeaf(slots()[0]!.querySelector<HTMLElement>('.qm-card-header')!, 'Two'));
-		await did(() => slots()[0]!.querySelector<HTMLButtonElement>('.qm-card-delete')!.click());
+		await did(() => deleteCard(slots()[0]!));
 		await did(() => void editor.insertCard('note', 0));
 		await did(() => typeLeaf(field(target, 'Title'), 'Three'));
 
@@ -120,13 +142,6 @@ describe('the document’s history', () => {
 		expect(doc.toMarkdown()).toBe(kept);
 	});
 
-	it('raises no message where the host draws undo', () => {
-		const { target, slots } = open();
-		slots()[0]!.querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
-		flushSync();
-		expect(target.querySelector('.qm-toast')).toBeNull();
-	});
-
 	it('takes typing in two cells of a table back one at a time', async () => {
 		const doc = example(q);
 		doc.revise({}, '| a | b |\n|---|---|\n| 1 | 2 |');
@@ -170,7 +185,7 @@ describe('the document’s history', () => {
 		const errata = field(target, 'Errata');
 		const rows = () => [...errata.querySelectorAll<HTMLElement>('.ProseMirror')];
 		const was = leaf(rows()[1]!).textContent;
-		errata.querySelectorAll<HTMLElement>('.qm-remove')[1]!.click();
+		removeRow(errata, 1);
 		await settle();
 		errata.querySelector<HTMLElement>('.qm-add-el')!.click();
 		await settle();
@@ -199,7 +214,7 @@ describe('the document’s history', () => {
 
 	it('keeps the focus in the document as a card it stood in goes again', async () => {
 		const { slots } = open();
-		slots()[0]!.querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
+		deleteCard(slots()[0]!);
 		await settle();
 		await key(document.querySelector<HTMLElement>('.qm-editor')!);
 		slots()[0]!.querySelector<HTMLElement>('.qm-card-header [contenteditable="true"]')!.focus();

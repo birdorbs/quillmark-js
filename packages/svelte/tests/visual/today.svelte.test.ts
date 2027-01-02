@@ -4,6 +4,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, press, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -94,12 +95,12 @@ describe('writing `today`', () => {
 });
 
 describe('a year being typed', () => {
-	it('writes nothing until its four digits stand, and leaving on fewer puts the date back', () => {
+	it('writes nothing until its four digits stand, and leaving on three puts the date back', () => {
 		const dated = field(open('dated: 2026-02-16'), 'Dated');
 		const year = segment(dated, 'year');
 		year.focus();
 		flushSync();
-		press(year, '1');
+		for (const key of '199') press(year, key);
 		expect(stored('dated')).toBe('2026-02-16');
 		year.blur();
 		flushSync();
@@ -132,7 +133,9 @@ describe('a `datetime`', () => {
 		leave();
 		expect(digits(logged)).toBe('2027-03-12');
 		expect(stored('logged')).toBeUndefined();
-		expect(target.querySelector('.qm-diag-line')).not.toBeNull();
+		expect(target.querySelector('.qm-diag-line')?.textContent).toBe(
+			DEFAULT_VISUAL_STRINGS.diagNoTime
+		);
 
 		segment(logged, 'month').focus();
 		flushSync();

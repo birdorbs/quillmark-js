@@ -223,7 +223,7 @@
 		gap: var(--_qm-space);
 		width: max-content;
 		padding: var(--_qm-space);
-		border: var(--_qm-border-width) solid var(--_qm-border);
+		border: var(--_qm-border-width) solid var(--_qm-border-raised);
 		border-radius: calc(var(--_qm-radius) + var(--_qm-space));
 		background: var(--_qm-surface-raised);
 		box-shadow: var(--_qm-lift);
@@ -380,7 +380,7 @@
 		min-width: calc(4ch + 2 * var(--_qm-space-2));
 		min-height: var(--_qm-tap-min);
 		padding: 0 var(--_qm-space-2);
-		border: var(--_qm-border-width) solid var(--_qm-border);
+		border: var(--_qm-border-width) solid var(--_qm-border-raised);
 		border-radius: var(--_qm-radius-pill);
 		background: var(--_qm-surface-popover);
 		backdrop-filter: blur(var(--_qm-blur));

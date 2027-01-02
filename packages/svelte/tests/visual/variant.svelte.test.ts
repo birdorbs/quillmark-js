@@ -19,8 +19,7 @@ const q = cut(['distribution', 'handling']);
 
 afterEach(unmountAll);
 
-/** Pick a world by its option text; `null` picks the unset sentinel, the clear back to
- *  the default. */
+/** Pick a world by its option text; `null` presses the selected one, which unselects it. */
 const pickWorld = (target: HTMLElement, text: string | null, name = 'Distribution') =>
 	pick(field(target, name), text);
 

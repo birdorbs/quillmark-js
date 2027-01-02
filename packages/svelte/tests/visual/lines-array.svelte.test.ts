@@ -83,6 +83,7 @@ describe('an array of multiline elements', () => {
 		press(rows(target, 'Addresses')[0], 'Enter', { altKey: true, cancelable: true });
 		await settle();
 		expect(rows(target, 'Addresses')).toHaveLength(2);
-		expect(reader().get('addresses')).toEqual(['abc\n\ndef', '']);
+		paste(rows(target, 'Addresses')[1], 'ghi');
+		expect(reader().get('addresses')).toEqual(['abc\n\ndef', 'ghi']);
 	});
 });

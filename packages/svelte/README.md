@@ -131,17 +131,17 @@ One workspace is one document. To open another, mount the component again with `
 
 ## Pick your surfaces
 
-| You want                                                  | Use                                                                                                                    |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| An editor over a document                                 | `VisualEditor`. It needs no session, so it shows before the engine has loaded                                          |
-| The page beside it                                        | `Preview`                                                                                                              |
-| A page to look at, with no editor                         | `Preview` from `@quillmark/svelte/preview`, which leaves the editor's code out of your bundle                          |
-| Images in documents                                       | `attachments`, a store you write, on both `createWorkspace` and `VisualEditor`. Without one, writers cannot add images |
-| References open beside the text, not in a dialog          | `beside` on `VisualEditor`, returning the preview's pane                                                               |
-| Typing that a long document does not slow down            | `WorkerEngine` from `@quillmark/wasm` in place of `Engine`, below                                                      |
-| A choice of fonts                                         | `fonts`, from `engine.fontFaces(quill)`                                                                                |
-| An assistant's edits, accepted or dismissed by the writer | `review`, below                                                                                                        |
-| Several people in one document                            | [`@quillmark/collab`](../collab)                                                                                       |
+| You want                                                 | Use                                                                                                                    |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| An editor over a document                                | `VisualEditor`. It needs no session, so it shows before the engine has loaded                                          |
+| The page beside it                                       | `Preview`                                                                                                              |
+| A page to look at, with no editor                        | `Preview` from `@quillmark/svelte/preview`, which leaves the editor's code out of your bundle                          |
+| Images in documents                                      | `attachments`, a store you write, on both `createWorkspace` and `VisualEditor`. Without one, writers cannot add images |
+| References open beside the text, not in a dialog         | `beside` on `VisualEditor`, returning the preview's pane                                                               |
+| Typing that a long document does not slow down           | `WorkerEngine` from `@quillmark/wasm` in place of `Engine`, below                                                      |
+| A choice of fonts                                        | `fonts`, from `engine.fontFaces(quill)`                                                                                |
+| An assistant's edits, accepted or rejected by the writer | `review`, below                                                                                                        |
+| Several people in one document                           | [`@quillmark/collab`](../collab)                                                                                       |
 
 Experimental: `Fill` in place of `Preview` puts a control over each box of a PDF form's page, and needs a session from an `Engine`. It can change or go in any release, and [Quillmark App](../cli) does not use it. To fill in a PDF form, use `VisualEditor` beside `Preview`, as for any quill.
 
@@ -153,7 +153,7 @@ A compile holds the page's thread, so in a long document or on a slow machine a 
 
 ## Review
 
-`review` takes a list of proposed changes and draws each one where it belongs in the editor, with Accept and Dismiss. `proposalsBetween` makes that list from a copy of the document that something else edited:
+`review` takes a list of proposed changes and draws each one where it belongs in the editor, with Accept and Reject. `proposalsBetween` makes that list from a copy of the document that something else edited:
 
 ```ts
 const base = doc.clone(); // when the assistant is asked
@@ -162,19 +162,19 @@ const { items } = proposalsBetween(quill, base, answer);
 review = items;
 ```
 
-Accepting an item writes it to the document as if the writer had typed it, and undo takes it back. What the writer typed in the meantime is kept, and a proposal that meets it is marked as outdated. On a workspace, the preview shows the page with every open proposal applied, while saving and downloading read the document alone. Set the list when an answer arrives and clear it when the writer is done. To offer "undo everything", save `doc.toStored()` before you set it.
+Accepting an item writes it to the document as if the writer had typed it, and undo takes it back. What the writer typed in the meantime is kept, and a proposal that meets it is marked as outdated. On a workspace, the preview shows the page with every open proposal applied, and `render` gives that page as a file, so a download or a print is what the writer sees. The document holds none of them until they are accepted, so save and share from the document. Set the list when an answer arrives and leave it set until the next: undo reopens an answered item only while the list holds it. For the bar over a review, give `reviewBar` a function returning a box of yours: the editor draws two steps, the current change's place, Reject all and Accept all in it while a change is open. ⌘⇧↵ presses Accept all while the bar stands, and `reviewNote` adds a few words of yours after the count. Without it there is no bar, and you build your own from `stepReview`, `answerReview` and `onReviewDrawn`. `proposalsBetween` also returns `moved`, the cards the answer moved, which the editor does not draw. To offer "undo everything", save `doc.toStored()` before you set it.
 
 ## Undo
 
-⌘Z or Ctrl+Z anywhere in the editor takes back the writer's last edit, wherever in the document it was, and shows it. For a phone, draw two buttons: `editor.undo()` and `editor.redo()` do it, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own. A button that calls `preventDefault()` on `pointerdown` and `mousedown` leaves the caret, and the phone's keyboard, where they were.
+⌘Z or Ctrl+Z anywhere in the editor takes back the writer's last edit, wherever in the document it was, and shows it. For a phone, draw two buttons: `editor.undo()` and `editor.redo()` do it, and `onHistory` says when each has something to do. With `onHistory` set, removing a row shows no Undo message of its own, while deleting a card still shows one, which names what went. A button that calls `preventDefault()` on `pointerdown` and `mousedown` leaves the caret, and the phone's keyboard, where they were.
 
 When several people edit, undo takes back only what this writer did. Report each change another writer makes with `applyExternal`, `applyCardOps` and `refresh`, as [`@quillmark/collab`](../collab) does. The history lasts as long as the component is mounted over one document.
 
 ## Papers
 
-A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert a figure, an equation or a footnote and `@` to point at a work in the bibliography or at a figure, table, equation or heading in any card, or at a card that prints its title, and never types a label.
+A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert a figure, an equation, a footnote or a reference and `@` to point at a work in the bibliography or at a figure, table, equation or heading in any card, or at a card that prints its title, and never types a label.
 
-Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill declares `document.bibliography`, which the editor draws as a **References** button that opens the list, and ends with **New reference**, which adds a work and cites it. `/` offers an image when you pass `attachments`.
+Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill declares `document.bibliography`, and ends with **New reference**, which opens the list, adds a work and cites it. **Reference** in the `/` menu opens the same menu. A press on a citation offers **Edit source**, which opens the list on that work. The page draws a **References** button only while a work has a problem. `/` offers an image when you pass `attachments`.
 
 ## Customizing
 

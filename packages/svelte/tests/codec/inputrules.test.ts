@@ -25,13 +25,14 @@ function mountView(): EditorView {
 // line start, and with a char typed after the closing delimiter.
 describe('mark input rules fire with exact positions', () => {
 	it.each([
-		['e*e*', 'doc(paragraph("e", em("e")))'],
+		['.*.*', 'doc(paragraph(".", em(".")))'],
 		['a **b**', 'doc(paragraph("a ", strong("b")))'],
 		['x ~~y~~', 'doc(paragraph("x ", strike("y")))'],
 		['x `y`', 'doc(paragraph("x ", code("y")))'],
 		['a *b* c', 'doc(paragraph("a ", em("b"), " c"))'],
 		['a _em_', 'doc(paragraph("a ", em("em")))'],
 		['dunder__init__', 'doc(paragraph("dunder__init__"))'],
+		['10*20*30', 'doc(paragraph("10*20*30"))'],
 		['2 * 3 * 4', 'doc(paragraph("2 * 3 * 4"))'],
 		['a ~~ b ~~', 'doc(paragraph("a ~~ b ~~"))'],
 		['a *b c*', 'doc(paragraph("a ", em("b c")))']
@@ -247,6 +248,37 @@ describe('a `# ` line', () => {
 		press(bare, 'Enter');
 		expect(bare.state.doc.toString()).not.toContain('heading');
 		bare.destroy();
+	});
+});
+
+describe('an undo after a list a shorthand made', () => {
+	it.each(['- ', '1. '])('leaves the typed `%s`', (typed) => {
+		const doc = quill().seedDocument();
+		doc.replace({}, md(''));
+		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
+		const { view } = field as FieldController & LeafViews;
+		type(view, typed);
+		expect(field.getContent().text).toBe('');
+		press(view, 'z', { ctrlKey: true });
+		expect(view.state.doc.toString()).toBe(`doc(paragraph("${typed}"))`);
+		press(view, 'y', { ctrlKey: true });
+		expect(view.state.doc.firstChild!.type.name).toMatch(/_list$/);
+		field.destroy();
+	});
+});
+
+describe('a typed URL links on the Enter after it', () => {
+	it('and the line goes on under it', () => {
+		const state = EditorState.create({
+			doc: blockSchema.nodes.doc.create(null, blockSchema.nodes.paragraph.create()),
+			plugins: proseLeafPlugins(blockSchema, { inline: false })
+		});
+		const view = new EditorView(document.createElement('div'), { state });
+		type(view, 'see www.birdorbs.com.');
+		press(view, 'Enter');
+		const doc = view.state.doc;
+		expect(doc.toString()).toBe('doc(paragraph("see ", link("www.birdorbs.com"), "."), paragraph)');
+		view.destroy();
 	});
 });
 

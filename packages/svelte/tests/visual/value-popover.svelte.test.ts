@@ -194,7 +194,10 @@ describe('the formatting popover over a field’s own leaf', () => {
 		const { editor } = mountInner(q, doc);
 		const intro = await land(editor, 'document.intro');
 		select(intro, 0, 3);
-		(await surface())!
+		const bar = (await surface())!;
+		bar.querySelector<HTMLElement>(`[aria-label="${DEFAULT_VISUAL_STRINGS.formatMore}"]`)!.click();
+		flushSync();
+		bar
 			.querySelector<HTMLButtonElement>(
 				`[aria-label="${DEFAULT_VISUAL_STRINGS.formatNumberedList}"]`
 			)!

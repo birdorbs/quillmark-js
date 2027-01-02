@@ -8,7 +8,8 @@
 // transaction so the mark diff lowers it as one link family exchanged for another
 // (`codec/marks.ts` keys a link on type+url).
 import type { Command, EditorState } from 'prosemirror-state';
-import { rendersHref, storableUrl } from '../core/codec/index.js';
+import type { EditorView } from 'prosemirror-view';
+import { insertLink, rendersHref, storableUrl, takesLink } from '../core/codec/index.js';
 
 /** A scheme: a letter, then letters, digits, `+`, `-` or `.`, then `:` (RFC 3986). */
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -20,6 +21,13 @@ const ADDRESS = /^[^\s/@]+@[^\s/@]+$/;
 /** A host carrying a port, which spells a scheme to `SCHEME` and is not one: what
  *  follows the colon is digits, and no scheme the mark renders takes a port. */
 const HOST_PORT = /^[a-z0-9.-]+:\d+([/?#]|$)/i;
+
+/** Whether `href` reaches somewhere: one the browser can read, and a host with a dot in it where
+ *  the address was typed without its scheme, so a word or two is no address. */
+function plausible(href: string, bare: boolean): boolean {
+	const host = URL.canParse(href) ? new URL(href).hostname : undefined;
+	return host !== undefined && (!bare || host === 'localhost' || /[^.]\.[^.]/.test(host));
+}
 
 /**
  * The href a typed value stands for. A value with no scheme names a host, and
@@ -35,17 +43,44 @@ const HOST_PORT = /^[a-z0-9.-]+:\d+([/?#]|$)/i;
  * colon followed by a port is a host with a port, so it takes the host prefix rather
  * than the refusal a scheme nothing renders gets.
  *
- * `''` for a blank value and for a scheme the mark renders inert, both being nothing
- * to apply: `setLink` declines an empty href, so the refusal lands at the prompt's
- * own exit rather than storing a link that draws as plain text.
+ * `''` for a blank value, for a scheme the mark renders inert and for a value that is no
+ * address: nothing to apply, which the prompt refuses with what was typed still in it.
  */
 export function normalizeHref(raw: string): string {
 	const value = storableUrl(raw.trim());
 	if (!value) return '';
 	if (!rendersHref(value) && !HOST_PORT.test(value)) return '';
-	if (SCHEME.test(value) && rendersHref(value)) return value;
 	if (ROOTED.test(value)) return value;
-	return ADDRESS.test(value) ? `mailto:${value}` : `https://${value}`;
+	const schemed = SCHEME.test(value) && rendersHref(value);
+	if (!schemed && ADDRESS.test(value)) return `mailto:${value}`;
+	const href = schemed ? value : `https://${value}`;
+	return plausible(href, !schemed && !HOST_PORT.test(value)) ? href : '';
+}
+
+/** What a link command writes over: the selection, or the whole of the link a caret is in or
+ *  at an end of. `undefined` for a caret in none. */
+export function linkRange({
+	schema,
+	selection
+}: EditorState): { from: number; to: number } | undefined {
+	const { from, to, empty, $from } = selection;
+	const type = schema.marks.link;
+	if (!type) return undefined;
+	if (!empty) return { from, to };
+	const link = [$from.nodeAfter, $from.nodeBefore]
+		.map((node) => node && type.isInSet(node.marks))
+		.find((mark) => !!mark);
+	if (!link) return undefined;
+	let at: { from: number; to: number } | undefined;
+	let run: { from: number; to: number } | undefined;
+	$from.parent.forEach((node, offset) => {
+		const start = $from.start() + offset;
+		run = link.isInSet(node.marks)
+			? { from: run?.from ?? start, to: start + node.nodeSize }
+			: undefined;
+		if (run && run.from <= from && from <= run.to) at = run;
+	});
+	return at;
 }
 
 /**
@@ -56,10 +91,10 @@ export function normalizeHref(raw: string): string {
  */
 export function hrefInSelection(state: EditorState): string {
 	const type = state.schema.marks.link;
-	if (!type) return '';
-	const { from, to } = state.selection;
+	const range = linkRange(state);
+	if (!range) return '';
 	let href = '';
-	state.doc.nodesBetween(from, to, (node) => {
+	state.doc.nodesBetween(range.from, range.to, (node) => {
 		if (href) return false;
 		const mark = type.isInSet(node.marks);
 		if (mark) href = String(mark.attrs.href ?? '');
@@ -67,23 +102,39 @@ export function hrefInSelection(state: EditorState): string {
 	return href;
 }
 
-/** Write `href` over the selection, replacing whatever link it already carries. */
-export function setLink(href: string): Command {
+/** Write `href` over the {@link linkRange}, replacing whatever link it already carries. With none,
+ *  `text` lands at the caret as the link's words. */
+export function setLink(href: string, text = href): Command {
 	return (state, dispatch) => {
 		const type = state.schema.marks.link;
-		const { from, to, empty } = state.selection;
-		if (!type || empty || !href) return false;
+		const range = linkRange(state);
+		if (!href) return false;
+		if (!range) {
+			if (!takesLink(state)) return false;
+			dispatch?.(insertLink(state, href, text));
+			return true;
+		}
+		const { from, to } = range;
 		if (dispatch)
 			dispatch(state.tr.removeMark(from, to, type).addMark(from, to, type.create({ href })));
 		return true;
 	};
 }
 
-/** Drop every link the selection carries. */
+/** Drop every link the {@link linkRange} carries. */
 export const clearLink: Command = (state, dispatch) => {
 	const type = state.schema.marks.link;
-	const { from, to, empty } = state.selection;
-	if (!type || empty || !state.doc.rangeHasMark(from, to, type)) return false;
+	const range = linkRange(state);
+	if (!range) return false;
+	const { from, to } = range;
+	if (!state.doc.rangeHasMark(from, to, type)) return false;
 	if (dispatch) dispatch(state.tr.removeMark(from, to, type));
 	return true;
 };
+
+/** The event that asks for a link's address at the caret of the view it is sent from: the prompt is
+ *  the editor's one format bar, and the leaf holding the `/` menu does not hold it. */
+export const ASK_LINK = 'qmasklink';
+export function askLink(view: EditorView): void {
+	view.dom.dispatchEvent(new CustomEvent(ASK_LINK, { bubbles: true }));
+}

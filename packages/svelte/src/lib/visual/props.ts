@@ -61,8 +61,8 @@ export interface VisualEditorProps {
 	 */
 	onCaretMove?: (at: Place) => void;
 	/** Whether there is an edit to undo and one to redo, on mount and after each change: what a host's own
-	 *  buttons draw by, over the verbs `undo` and `redo`. With it set, a removal raises no message
-	 *  of its own. */
+	 *  buttons draw by, over the verbs `undo` and `redo`. With it set, a removed row raises no
+	 *  message of its own; a deleted card's names what went in either case. */
 	onHistory?: (can: { canUndo: boolean; canRedo: boolean }) => void;
 	/**
 	 * Every edit that lands on the document: a prose commit, a scalar/array/object
@@ -184,6 +184,16 @@ export interface VisualEditorProps {
 	 * host counts and steps its own list by.
 	 */
 	onReviewDrawn?: (drawn: ReviewDrawn) => void;
+	/**
+	 * The box the review bar stands in, read once the editor has mounted: two steps between the
+	 * open changes, the current one's place among them, Reject all and Accept all, which `REVIEW_KEYS.acceptAll` presses. The editor
+	 * draws the bar and runs it, and it stands only while a change is open. Absent, there is no
+	 * bar, and a host builds its own from `stepReview`, `answerReview` and `onReviewDrawn`.
+	 */
+	reviewBar?: () => HTMLElement | undefined;
+	/** A few words of the host's the review bar says after its count, such as that the preview
+	 *  cannot show the changes. */
+	reviewNote?: string;
 	/** The room, in px, the host's chrome takes at the foot of the pane the editor scrolls in,
 	 *  which the answer card keeps clear of. Default `0`. */
 	reviewInset?: number;

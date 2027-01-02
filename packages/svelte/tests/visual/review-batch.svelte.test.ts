@@ -7,12 +7,14 @@ import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { FIELD_KEYS, REVIEW_KEYS } from '$lib/core/codec';
 import type { ReviewItem } from '$lib/visual';
-import { core, cut } from '../helpers/fixtures.js';
+import { core, cut, example } from '../helpers/fixtures.js';
 import {
 	chord,
 	chordInit,
 	press,
 	settle,
+	mountEditor,
+	mountReview,
 	reviewExample,
 	unmountAll
 } from '../helpers/surface.svelte.js';
@@ -111,6 +113,50 @@ describe('answering by the host', () => {
 		expect(r.doc.getStored('columns')).toBe(2);
 		expect(document.activeElement).toBe(beside);
 		beside.remove();
+	});
+});
+
+describe('the review bar', () => {
+	it('stands in the box the host names while a change is open, steps with the focus left where it was, and answers them all', async () => {
+		const box = outside('div');
+		const input = outside('input');
+		const doc = example(q);
+		const r = mountReview(q, doc, spread(doc), (quill, d, extra) =>
+			mountEditor(quill, d, { ...extra, reviewBar: () => box })
+		);
+		await settle();
+		const order = r.drawn.at(-1)!.open;
+		const buttons = () => [...box.querySelectorAll('button')];
+		expect(buttons()).toHaveLength(4);
+		buttons()[1].click();
+		await settle();
+		expect(r.lit.at(-1)).toBe(order[1]);
+		expect(document.activeElement).toBe(input);
+		buttons()[3].click();
+		await settle();
+		expect(r.events.map((e) => e.action)).toEqual(order.map(() => 'accept'));
+		expect(box.childElementCount).toBe(0);
+		box.remove();
+		input.remove();
+	});
+
+	it("answers them all by its key, drops the steps for one change, and says the host's note", async () => {
+		const box = outside('div');
+		const doc = example(q);
+		const r = mountReview(q, doc, spread(doc), (quill, d, extra) =>
+			mountEditor(quill, d, { ...extra, reviewBar: () => box, reviewNote: 'Aviary Ledger' })
+		);
+		await settle();
+		const order = r.drawn.at(-1)!.open;
+		expect(box.textContent).toContain('Aviary Ledger');
+		r.editor.answerReview(order.slice(1), 'dismiss');
+		await settle();
+		expect(box.querySelectorAll('.qm-icon-btn')).toHaveLength(0);
+		chord(document.body, REVIEW_KEYS.acceptAll);
+		await settle();
+		expect(r.events.at(-1)).toEqual({ id: order[0], action: 'accept' });
+		expect(box.childElementCount).toBe(0);
+		box.remove();
 	});
 });
 

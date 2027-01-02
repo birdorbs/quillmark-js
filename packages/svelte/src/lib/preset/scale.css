@@ -2,7 +2,7 @@
    page around the surfaces out. `core/theme.css` is the same shape one level down
    (dials in, `--_qm-*` out), and the two are calibrated against each other: the
    figures here are the figures there (the poles, the ground step's ramp, 8% hover, the
-   label ink's 35%, the ring's width, the status hue at both poles) and the
+   label ink's 35%, the ring, a menu's edge, tint and shadow, the status hue at both poles) and the
    dial means the same plane in both, so a host plate and a card on it land on the same
    tone at both poles and a host page meets an editor's own column exactly. The border
    is calibrated for its own plane rather than shared: a page's controls are boxed and
@@ -56,6 +56,9 @@
 	--qmh-accent: var(--qm-accent, var(--qmh-ink));
 	--qmh-on-accent: var(--qmh-surface);
 	--qmh-accent-hover: color-mix(in oklab, var(--qmh-accent), var(--qmh-surface) 15%);
+	/* The surfaces' own accent, which stays grey where no dial is turned: the focus ring and
+	   a menu's row under the pointer, both of which a page draws beside an editor's. */
+	--qmh-mark: var(--qm-accent, light-dark(#71717a, #a1a1aa));
 
 	/* A two-way switch's recessed track, a step into the plate, and its raised thumb: the
 	   plate itself in light, where the lift is the edge, and a lighter tone in dark, where
@@ -65,12 +68,25 @@
 		var(--qmh-surface),
 		color-mix(in oklab, var(--qmh-surface), var(--qmh-ink) 20%)
 	);
-	/* What lifts a thumb off its track, and what floats a menu off the page: the ink,
-	   held faint, so both poles read it as a shadow. */
+	/* A menu's plate, its edge and its row under the pointer: the plate itself in light,
+	   and in dark the surfaces' own raised rung, so a menu in the head and one in a card
+	   are one material. */
+	--qmh-raised: color-mix(in oklab, var(--qmh-surface), #fff 8%);
+	--qmh-raised-border: light-dark(
+		oklab(from var(--qmh-surface) calc(l - 1.5 * (0.04 + 0.0202 * (1 - l))) a b),
+		color-mix(in oklab, var(--qmh-raised), var(--qmh-ink) 20%)
+	);
+	--qmh-raised-hover: light-dark(
+		color-mix(in oklab, var(--qmh-mark) 12%, transparent),
+		color-mix(in oklab, var(--qmh-mark) 22%, transparent)
+	);
+	/* What lifts a thumb off its track. The ink held faint in light; black in dark, where
+	   the ink is pale and would glow. */
 	--qmh-lift:
-		0 1px 2px color-mix(in oklab, var(--qmh-ink) 14%, transparent),
-		0 0 0 0.5px color-mix(in oklab, var(--qmh-ink) 8%, transparent);
-	--qmh-float: 0 8px 24px color-mix(in oklab, var(--qmh-ink) 14%, transparent);
+		0 1px 2px light-dark(color-mix(in oklab, var(--qmh-ink) 14%, transparent), rgb(0 0 0 / 0.4)),
+		0 0 0 0.5px light-dark(color-mix(in oklab, var(--qmh-ink) 8%, transparent), rgb(0 0 0 / 0.2));
+	/* What floats a menu off the page, the surfaces' `--_qm-lift`. */
+	--qmh-float: 0 0 12px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
 
 	/* The hue a host spends on a failure. The figures are the surfaces' own, so a
 	   page's status line and a card's diagnostic carry one colour meaning error.
@@ -92,7 +108,9 @@
 	--qmh-space-3: calc(var(--qmh-space) * 3);
 	--qmh-space-4: calc(var(--qmh-space) * 4);
 	--qmh-border-width: 1px;
-	--qmh-ring-width: 1.5px;
+	--qmh-ring-width: 2px;
+	--qmh-ring: var(--qmh-ring-width) solid var(--qmh-mark);
+	--qmh-ring-offset: 1px;
 	--qmh-radius: var(--qm-radius, 8px);
 	--qmh-radius-inner: calc(var(--qmh-radius) / 2);
 
@@ -120,6 +138,9 @@
 	--qmh-glyph: 1rem;
 	/* The narrow head's menu: wide enough for a site's name and a verb on one line. */
 	--qmh-menu: 18rem;
+	/* A menu's row, the height and the size a row of an editor's own menu has. */
+	--qmh-row: 1.8125rem;
+	--qmh-text-row: 0.875rem;
 
 	/* ── Type ────────────────────────────────────────────────────────────────── */
 	/* Two faces with a job each: words are sans, readouts are mono. Labels, controls and
@@ -154,6 +175,15 @@
 	--qmh-ease-reverse: cubic-bezier(0.4, 0, 0.6, 1);
 	--qmh-slide: 220ms;
 	--qmh-ease-slide: cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* A finger's row, as the surfaces' rises. */
+@media (pointer: coarse) {
+	:root,
+	.qm-embed {
+		--qmh-row: var(--qmh-tap);
+		--qmh-text-row: 1rem;
+	}
 }
 
 /* Collapse the scale, not each transition: every animated recipe reads the rung, so one

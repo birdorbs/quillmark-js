@@ -9,37 +9,128 @@
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
 - **The strings `bibliographyAll` and `refNoEntries` are gone.** New to translate: `refNew`, `bibliographyLabel`, `bibliographyDone`, `bibliographyForm`, `bibliographyCode`, `bibliographyFormless`, `bibliographyUnfinished`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
+- **A file rendered under an open review is the page the preview shows.** `Workspace.render` gives the page with every open proposal taken while `state.review` is `shown`, where it gave the document without them, so a download or a print matches the preview. The document still holds no proposal until it is accepted: save and share from the document.
+- **Dismiss reads "Reject"**, on the answer card and in the list of shortcuts. The action is still `dismiss` in `onReview`, `answerReview` and `REVIEW_KEYS`, and the string keys `reviewDismiss` and `shortcutReviewDismiss` keep their names. A bar of your own that says "Dismiss all" now parts from the card.
+- **The strings `enumReset` and `enumClear` are gone**, with the row they named. Delete them from your `strings`.
+- **The strings `tableAddRow` and `tableAddColumn` are gone**, with the bars they named. Delete them from your `strings`.
+- **The handles of a table and a list stand in the margin beside it**, 16px outside its left edge, in a body and on the form. An editor mounted with less room than that at its side cuts them off.
+- **The string `undoRemoved` is gone.** A removed row and a removed card are both worded by `undoDeleted`. Delete `undoRemoved` from your `strings`.
+- **The string `arrayRemove` is gone**, with the × it named in the list of references. Delete it from your `strings`.
+- **The string `reviewOutdated` is gone**, with the "Changed since proposed" notice it worded. Delete it from your `strings`. A change whose Accept would take the writer's own edit is worded by `reviewReplaces`.
 
 ### New
 
-- **Undo and redo buttons.** The editor has `undo()` and `redo()`, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own.
+- **Undo and redo buttons.** The editor has `undo()` and `redo()`, and `onHistory` says when each has something to do. With `onHistory` set, removing a row shows no Undo message of its own.
 - **`@` reaches the whole document.** It lists the headings, figures, tables, equations and code of every card, each beside the title of the card it is in, and the cards themselves where the page prints their titles. A pick gives what it names a label where it had none, in the card that holds it, and a reference is drawn by what it names in any card.
 
 - **References open beside the text.** Pass `VisualEditor` a `beside` that returns the preview's pane, and the list covers it while the text stays live, so a source is cited with the list in view. Where one pane shows at a time, it takes that pane's room.
 - **A source is added and edited in a form.** It takes a title, authors, a journal or conference, a year, a publisher and a link or DOI, and an edit leaves the rest of the BibTeX as it was. A **Form / BibTeX** switch shows the same source either way, with nothing lost between the two, and BibTeX pasted into the form is taken as it is. Once a source is added, the list says how the text cites one.
-- **`@` ends with New reference**, which opens References on an empty form and cites the source where the `@` stood once it is added. `/` no longer lists **Reference**: `@` is the one way to one.
+- **`@` ends with New reference**, which opens References on an empty form and cites the source where the `@` stood once it is added. One ⌘Z takes back the source and the citation. **Reference** in the `/` menu opens the `@` menu, and is listed where the template has a bibliography.
+- **A citation has Edit source**, under its page and its authors, which opens References on the source it cites. New to translate: `referenceEdit`.
+- **A date can be pasted.** A paste anywhere in a date field fills the whole date, from `2028-04-09`, `4/9/2028`, `April 9, 2028` or `9 Apr 2028`. A period after the date is ignored, and a time after it, such as `3:00 PM` or `15:00`, is kept in a field that holds a time and dropped in one that does not. Text that is no date leaves the field as it was, as does a date with dots that is not year first, such as `09.04.2028`.
+- **An empty table shows its columns and a line to type in**, where it was a small "+ Add". Nothing is written until a cell of that line is changed.
+- **A row of a table or a list has a menu, and so has a table's column.** A press on its six dots opens it, in a body and on the form: Add above, Add below and Delete for a row; the alignment, Add left, Add right and Delete for a column of a table in a body. The first row's says whether it is the header. A drag on the dots still moves the line.
+- **The list of references has the six dots every other list has**, where each source had a ×. A press on them opens Delete, a drag moves the source, and so does Alt+↑/↓.
+- **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
+- **The hint on an empty line opens the menu it names.** A press on "Type / to insert" does what typing `/` does, and shutting the menu leaves no `/` behind. On a touch screen it reads "+ Insert". What is typed after the press narrows the menu, and stays as text where it names nothing. A host's `slashHint: ''` still draws none.
+- **A caret in a link shows its address**, in a small bar over it. A press on the address opens it, and two buttons edit the link and remove it. ⌘K edits it from the keyboard.
+- **A link can be added with nothing selected.** The `/` menu has **Link**, and ⌘K does the same: each asks for an address and puts it in the text as a link.
+- **The format bar makes headings.** Its first control says whether the selected lines are Text, a Heading or a Subheading, and sets them.
+- **The answer card shows a proposal's reason whole**, wrapped inside the card, where it was cut to one line and the rest read on hover. The card stands by its change in an editor of any width.
+- **The editor draws the review bar.** `reviewBar` takes a function returning a box of yours, and the editor stands a bar in it while a change is open: two steps between the changes, the current one's place as "4 of 24", Reject all and Accept all. A step moves neither the focus nor the caret. Without `reviewBar` nothing is drawn, so a bar you built stays the only one; to take the editor's, set `reviewBar` and remove yours. New to translate: `reviewBar`, `reviewPrevious`, `reviewNext`, `reviewCount`, `reviewRejectAll` and `reviewAcceptAll`.
+- **The review bar says more with less.** With one change open it shows no steps. Where every open change meets the writer's own words it reads "2 changes you edited", which is why Accept all is off. `REVIEW_KEYS.acceptAll`, ⌘⇧↵, presses Accept all while the bar stands, and `editorShortcuts` lists it. `reviewNote` gives the bar a few words of yours after its count. New to translate: `reviewEdited` and `shortcutReviewAcceptAll`.
+- **The review bar's up and down arrows stand together.** Under a finger they are drawn larger and close to each other, where a gap twice their width parted them, and each keeps its whole press area.
+- **A card has one ⋯ menu** at the end of its title, with Move up, Move down and Delete, where it had two arrows and a delete. On a touch screen the button shows on the card last tapped into, where the arrows stood on every card at once.
+- **The answer card's Accept is a tint of the accent** under the card's own ink, where it was the accent solid, which in a dark scheme was the brightest thing on the page.
+- **A floating surface casts a stronger shadow in a dark scheme**, where the one shadow for both schemes did not show.
+- **A proposal in a table is a flat tint.** A cell a proposal changes takes the tint over the whole cell and a row it adds is one band of it, where each cell held a tinted, dashed box of its own. A cell the proposal leaves empty in a row it adds shows nothing.
+- **A record a proposal adds to a list opens.** Its summary opens onto the record it would add, to read and not to write, where a press only selected it.
+- **`proposalsBetween` returns `moved`**, the cards the answer moved among those it kept, each by where it stood and the card it now follows. The editor draws no move, so tell the writer or write it with `moveCard`.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `arrayRowMenu`, `cardMenu`, `tableAddAbove`, `tableAddBelow`, `tableAddLeft`, `tableAddRight`, `tableDeleteLine`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind, and names the control where the quill declares one; `addCardHere` names it where there are several.
 
 ### Changed
 
+- **A web address links on Enter and when it is pasted**, where only a space after it did.
+- **Undo after a typed marker made a list, a heading or a quote leaves the marker**, `- ` as typed, where it took the characters too.
+- **A table in a body has no bars that add a row or a column**, and no icons under a held line: its menu has both. The table starts on the text's own edge, where it stood in from it.
+- **A row of a list or a form's table has no remove button**, and its menu deletes it. What is written takes the room.
+- **Tables and lists draw no handles at rest**, on a phone too. The dots come up beside the row, and over the column, that the pointer or the caret is in.
+- **Enter on a blank line of a list adds no other**, in the middle of the list as at its end.
+- **A press on a choice's selected option unselects it**, back to the default or to none, and the list has no Reset or Clear row. A selected option the host's policy refuses is no longer greyed, so it can be unselected.
+- **The format bar is shorter.** It holds the style menu, Bold, Italic, Underline and Link. Strikethrough, Code, the two lists and the font are in a second row that its **⋯** button shows, and the button is tinted while the selection carries one of them.
 - **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
-- **The bibliography is a References button that opens its list**, where the list stood among the fields. It stands after the sections' pills, drawn as a reference is in the text, counts the works, marks an issue with them, and takes a paste or a dropped `.bib` file. The list opens in a dialog, or beside the text where the host passes `beside`. Escape or **Done** shuts it, as a press outside does the dialog, and the caret goes back to where it was.
+- **The bibliography is opened from the text**, by the `@` menu and by a citation, where its list stood among the fields. While a source has a problem, or a change to the list is proposed, a **References** button stands after the sections' pills, drawn as a reference is in the text. The list takes a paste or a dropped `.bib` file. It opens in a dialog, or beside the text where the host passes `beside`. Escape or **Done** shuts it, as a press outside does the dialog, and the caret goes back to where it was.
 - **A section shuts as it opens, drawn and not cut.** Its fields draw shut at the width they had while its pill and the others glide to their places in the row, where the fields went at once and the pills jumped. An opening section's name glides to the start of its row the same way, and a press part-way through carries on from where the sections are.
-- **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
 - **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.
-- **`onActiveLeafChange` carries `unmarked`** where a press left the focus on a row's remove. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
+- **`onActiveLeafChange` carries `unmarked`** where a press left the focus on the row of a list or a table. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
+- **Deleting a card says what went, and offers Undo, in every host.** With `onHistory` set it showed nothing. The message goes after a few seconds there, on a phone too.
+- **A number takes a currency sign and commas between thousands.** `$450` is saved as 450, and `1,200` and `$1,200` as 1200, in a field, in a table's cell, in a paste of spreadsheet cells and in `<Fill>`. A comma before any other count of digits is still a decimal point, so `1,5` is 1.5. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
+- **A year typed as two digits is one of this century.** `27` shows and saves as 2027, where the date was dropped.
+- **"+ Add" stands below the box it adds to**, on the box's left edge, for every list, table, checklist and the references, where it was the box's last line.
+- **A checklist opens a line for a new item when "+ Add" is pressed**, where one always stood in its box. The line closes once the item is added, and has a remove button.
+- **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
+- **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
+- **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one. It put an empty row in under the one it was pressed in.
+- **Tab in a form's table goes from cell to cell and row to row**, and never to a button between them. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row, as it does in a list of numbers, dates or choices.
+- **A removed row is named by its own words**, `“Logo suite” deleted`, where the notice gave the list's name and a number.
+- **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
+- **A choice nobody has made reads "Choose…"**, where it showed a dash. A quill's `ui.blank_title` still takes its place.
+- **An empty date and time reads `mm / dd / yyyy hh : mm am/pm`**, and a refused date says what is wrong with it: that the date doesn't exist, or that it needs a time.
+- **Reset says what it gives back**, in a tip such as "Back to 30".
+- **The link prompt refuses what is no address.** A word or two, or an address with a space in its host, keeps the prompt open under "Check the address." The words being linked stay tinted while it is up.
+- **A cited work is a "reference" in every sentence of the References form**, and a card the quill does not have is called a section of the template, with a message that says nothing is lost.
+- **A picture with no width set reads "Automatic".**
+- **Every line a card starts under adds one there**, by a press anywhere along it, in place of the button for each kind past the last card and the `+` on the line between two. With several kinds of card it opens a menu of them. A `#` always stands on the line past the last card, and shows on the others under the pointer or the keyboard's focus and while the menu is open.
+- **A drag handle's tip says "Drag to move"** ahead of its keys.
+- **An added checklist item's remove button waits for the pointer or the focus**. It stays drawn on a touch screen.
+- **The tips card closes from any tip.** Its close button stood only on the last.
+- **On a phone, a gap parts a card's move arrows from its delete.**
+- **A table in a body is drawn as a form's table is**, on white with the same lines. Its header row is bold and no longer gray.
+- **The preset's menus, corners and focus ring are the editor's.** A `.qm-dropdown` and the narrow `.qm-menu` take an editor menu's type, rows, tint, edge and shadow, a `.qm-control` has the corners of a field, and the focus ring is 2px in `--qm-accent`. `--qmh-ring`, `--qmh-ring-offset`, `--qmh-mark`, `--qmh-row` and `--qmh-text-row` are new.
+- **In the preset's head, a disabled button dims as a disabled icon does**, and a button in a `.qm-strip` is underlined at rest and as tall as a fingertip on a touch screen.
 
 ### Fixed
 
+- **The lines between a list's rows run straight to its edge**, where they curled at both ends, and a row whose menu is open is tinted square between them.
+- **A table handle's menu has rows as tall as every other menu's.**
+- **Menus and popovers stand out in dark mode.** Their edge is as strong as a field's, where it was nearly the colour of the menu, and the small print in them reads at 4.5:1. The format bar's two pickers are filled as buttons, where they were its darkest marks. In the preset, a menu under the head is on the same raised tone and casts a dark shadow, where it glowed white.
 - **The system's own Bold, Italic, Underline and Strikethrough**, in an iPhone's Format menu or on an iPad's keyboard, set the same formatting the format bar does, as one step to undo.
 - **Undo reaches a choice, a date, a number and a switch**, and the edits made in a card before it was deleted.
 - **Undo leaves what other people wrote**, in the same paragraph included.
 - **Scrolling with a finger no longer lights up the table row it starts on.** A row lights once a cell in it has the caret.
-- **A table's drag handle shows whole under a mouse.** The table's edge cut it in half.
 - **A choice left at its default shows that default where the document answers one of its fields.** The picker stood blank, and the fields of the choice the page printed were not drawn.
 - **Holding Backspace over a selected table row deletes that row and no more.** Each delete selected the next row, so a held key took the whole table. The caret now goes to the row or column that took its place.
 - **A table's selection ends when you leave the table.** The row stayed tinted while you typed elsewhere.
 - **Redo of a removed row, or of a table's row or column, ends where the removal did.**
+- **Tab from a card's title goes to what the card holds.** It went to the move buttons, so a sentence typed next moved the card at every space. Shift+Tab from the title reaches them.
+- **Pressing a card's arrow again moves the same card on where the page has room to scroll.** The page slides past the card and the arrow stays under the pointer, where a second press put the card back.
+- **A click just after a refused number or date reaches what it lands on.** The error's line came in under the press and moved the button away.
+- **An error clears as soon as the number is right**, where it stayed until you left the field. The number is saved when you leave the field, as any other is.
+- **An emptied body shows its invitation again.** Once its text was deleted, nothing marked where to write.
+- **A click on the blank page under a document's text puts the caret at its end**, where the quill has no cards to add.
+- **Words typed into a title the page does not print stay gray.** They turned black and bold, as a printed title is.
+- **A table in a body is as wide as its words.** Its columns no longer shrink to their longest word. Past the text's width the cells wrap, and what still doesn't fit scrolls.
+- **On a phone, Today is a word and not a calendar icon**, and it is left out where a date has no room for it.
+- **What is wrong with a table's cell is said under its whole row**, by the name of its column. In the cell it widened the column, which pushed a row's other cells off a phone's screen.
+- **Undo takes back a number a table's cell refused** once the caret is in another cell, where it did nothing.
+- **On a phone, the message of a section the template does not have shows whole.** The section's name covered half its first line.
+- **A refused paste of references draws as an error and gives one message**, and the Form switch works from there.
+- **In review, the answer card says what a changed date or choice was**, as in "Was 02/16/2026", where only a screen reader was told.
+- **In review, a change that would take the writer's own edit says so.** The card reads "Replaces your edit" and draws Accept as quietly as Dismiss.
+- **In review, a proposed switch or tick no longer looks like an ordinary one**, and a row added to a table is tinted in every cell. The review's mark stands round the control, which keeps its own colours.
+- **Tab in a list or between a text's table cells no longer draws the focus ring round the body.** The ring comes up when Tab moves the focus into the text.
+- **A footnote's or an equation's box is no longer cut off by the card below it.**
+- **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card.
+- **Where an equation stands says how it is set.** Alone in its paragraph it is centered, and with text beside it, or first in a list item, it is in the line; it follows as its paragraph is edited, and one undo takes back both. `/` has one **Equation** for the two, found by `inline` and `math` as well, and `slashName` is no longer asked for `inline-equation`. An equation in a document that is opened stays as it was written until its paragraph is edited, and one with a label or a numbering of its own stays centered.
+- **Text can be typed in front of a centered equation.** A press to its left or the left arrow puts the caret there, where both went to the text after it or above it.
+- **The `/` menu has no Subheading.** `## ` types one, and the format bar's style menu sets one. `slashName` still answers for `subheading`, which names it there.
+- **`10*20*30` keeps its asterisks.** A single asterisk opens italics only past a word, as an underscore does.
+- **A focused field draws one mark.** A refused field's focus ring no longer covers its red edge, a focused cell in a tall table row had a second dark box under the ring, and an image field's buttons take the editor's ring.
+- **On a phone, a wide table no longer shows beside the card title held over it.**
+- **On a phone, the first label under a card's title shows whole.** The title's box covered the tops of its letters.
+- **With a mouse, a card's title stands the same distance under its rule, whichever card is above**, and a card's arrow with nowhere to go shows no tip.
+- **The slow reveal follows `prefers-reduced-motion`.**
 
 ## v0.62.0 - 2026-12-27
 

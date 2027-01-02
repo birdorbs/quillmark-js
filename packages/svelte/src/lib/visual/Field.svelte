@@ -17,6 +17,9 @@
  (`ProseField`).
 -->
 <script lang="ts" module>
+	/** As much of a default as the tip on its reset holds. */
+	const RESET_CHARS = 40;
+
 	/** What a title says beside its value. */
 	export interface FieldHeading {
 		/** Its accessible name. */
@@ -43,6 +46,7 @@
 	import type { Wrote } from '../core/codec/field.js';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { valueEqual } from '../core/codec/index.js';
+	import { drawnDate } from '../core/date.js';
 	import { seatValueLeaves, stepsTo, type LandingBox, type LeafRegistry } from './leaves.js';
 	import type { FieldModel, FieldSpan, RunTail } from './structure.js';
 	import {
@@ -206,7 +210,16 @@
 			printed !== undefined &&
 			!proposed
 	);
-	const resettable = $derived(scalar && written && declared !== undefined);
+	// A choice's list holds its own way back, as a row.
+	const resettable = $derived(
+		scalar && field.control !== 'enum' && written && declared !== undefined
+	);
+	/** The default as its control would show it, on one line; a switch's has no words. */
+	const resetTo = $derived.by(() => {
+		if (field.control === 'boolean' || !declared) return undefined;
+		const shown = field.control === 'date' ? drawnDate(declared) : declared.replace(/\s+/g, ' ');
+		return shown.length > RESET_CHARS ? `${shown.slice(0, RESET_CHARS).trimEnd()}…` : shown;
+	});
 	const defaultId = $derived(`${domIds.control}-default`);
 	// Said while the field is blank and may stay so, a fact about the form a filled field has
 	// no more use for. A field with a default to print is not blank on the page.
@@ -303,7 +316,12 @@
 	let dateEl = $state<{ focus: () => void } | undefined>();
 	let imageEl = $state<{ focus: () => void } | undefined>();
 	let bibliographyEl = $state<
-		{ focus: () => void; open: (added: (key: string) => void) => void } | undefined
+		| {
+				focus: () => void;
+				open: (added: (key: string) => void) => void;
+				edit: (key: string) => void;
+		  }
+		| undefined
 	>();
 	let arrayEl = $state<Inside | undefined>();
 	let objectEl = $state<Inside | undefined>();
@@ -361,7 +379,11 @@
 			focus: focusControl,
 			focusPath: isContainer(field.control) ? focusPath : undefined,
 			openPath: isContainer(field.control) ? openPath : undefined,
-			open: field.control === 'bibliography' ? (added) => bibliographyEl?.open(added) : undefined,
+			open: opensAway ? (added) => bibliographyEl?.open(added) : undefined,
+			edit: opensAway ? (key) => bibliographyEl?.edit(key) : undefined,
+			get quiet() {
+				return quiet;
+			},
 			get el() {
 				return inside()?.washBox?.() ?? wrapper;
 			}
@@ -413,6 +435,9 @@
 	 *  them where they are, any other's under this one. */
 	const nestedReview = $derived(reviewed.nested);
 
+	/** A bibliography with nothing wrong in it and no change proposed draws nothing on the page. */
+	const quiet = $derived(opensAway && !diagnostics?.length && !proposed);
+
 	const reportFocus = $derived(
 		field.control === 'prose'
 			? undefined
@@ -433,7 +458,7 @@
 	]}
 	data-tail={tail}
 >
-	{#if !ownsLabel && !headed}
+	{#if !ownsLabel && !headed && !quiet}
 		<FieldLabel
 			label={heading?.label ?? label}
 			over={heading ? { kind: heading.kind } : opensAway ? {} : undefined}
@@ -448,6 +473,7 @@
 			{defaulted}
 			{defaultId}
 			onReset={resettable && !heading ? reset : undefined}
+			{resetTo}
 		/>
 	{/if}
 	<!-- The control and what hangs under it, in one grid cell: the diagnostics stack
@@ -620,6 +646,7 @@
 					{label}
 					id={domIds.control}
 					{describedBy}
+					{quiet}
 					{diagnostics}
 					onCommit={answerOrCommit}
 				/>
@@ -639,10 +666,7 @@
 			<ReviewRows entries={nestedReview} />
 		{/if}
 		{#if proposed && !worded}
-			<ReviewProposal
-				item={proposed}
-				current={value ?? ghost ?? (field.control === 'boolean' ? false : undefined)}
-			/>
+			<ReviewProposal item={proposed} current={value ?? ghost} />
 		{/if}
 		{#if scalar && !opensAway}
 			<DiagnosticList {diagnostics} />
@@ -683,9 +707,10 @@
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
 	}
-	/* The kind's name on a card whose title the page does not print. */
-	.qm-field-unprinted :global(.qm-prose-placeholder::after) {
+	/* A title the page does not print, blank or typed: black and bold is what prints. */
+	.qm-field-unprinted :global(.qm-control-box) {
 		font-weight: normal;
+		color: var(--_qm-ink-label);
 	}
 	.qm-field-heading :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-tight));

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-// Which control a disclosure offers as the anchor that keeps its line. jsdom lays nothing out,
-// so where the anchor stands is stubbed.
+// Which control a disclosure or a move offers as the anchor that keeps its line. jsdom lays nothing
+// out, so where the anchor stands is stubbed.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { quill } from '../helpers/fixtures.js';
-import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
+import { cut, example, quill } from '../helpers/fixtures.js';
+import { mountEditor, pickCard, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(() => {
 	unmountAll();
@@ -71,5 +72,31 @@ describe('a second tap on the spot a section shut from', () => {
 		expect(tap(first, 20)).toBe(false);
 		expect(tap(second, 20)).toBe(false);
 		expect(tap(second, 120)).toBe(true);
+	});
+});
+
+describe('a card moved from its menu', () => {
+	const slots = (target: HTMLElement) => [...target.querySelectorAll<HTMLElement>('.qm-card-slot')];
+	function three() {
+		const q = cut(['authors'], ['section', 'note']);
+		const mounted = mountEditor(q, example(q));
+		while (slots(mounted.target).length < 3) {
+			mounted.editor.insertCard('note');
+			flushSync();
+		}
+		return mounted.target;
+	}
+
+	it('holds its button under the pointer, and not under a key', () => {
+		const target = three();
+		const seen = trips();
+		const slot = slots(target)[0]!;
+		const button = slot.querySelector<HTMLElement>('.qm-card-menu-btn')!;
+		button.getBoundingClientRect = () =>
+			({ top: slots(target).findIndex((s) => s.contains(button)) * 100 }) as DOMRect;
+		pickCard(slot, DEFAULT_VISUAL_STRINGS.cardMoveDown);
+		expect(seen).toEqual([]);
+		pickCard(slot, DEFAULT_VISUAL_STRINGS.cardMoveDown, 1);
+		expect(seen).toEqual([100]);
 	});
 });

@@ -13,13 +13,16 @@
 
  An open matrix's added items follow the roster in id order, as the plate prints them:
  held by being present, so each draws a fixed tick, its `title` as an input, a remove,
- and the same columns. The add box closes the list ({@link MatrixAdd}): what is typed
- there is added under an id minted from it past every id the list holds, so a title the
- list already carries is a second item. A removed item is offered back on the editor's
+ and the same columns. The add below the box opens a line after them, which waits until
+ something is typed in it, as a list's added row does, or its remove or Backspace dismisses
+ it. Enter adds what was typed, trimmed, and so does the focus leaving the line: words typed
+ there are an item, not a draft a click elsewhere discards. Escape clears them unadded. The
+ item stands in the line's place, under an id minted from its title past every id the list
+ holds, so a title the list already carries is a second item. A removed item is offered back on the editor's
  toast (`undo.svelte.ts`), under its own id while the list has not taken it.
 
- The control owns its label row, as an array does: the count of held items sits
- where an array's add chip sits, so {@link Field} skips its own label for it.
+ The control owns its label row, as an array does: the count of held items ends
+ the row, so {@link Field} skips its own label for it.
 
  Commit is whole: the sparse map, one `writer.set`. A tick writes the member, its
  columns or the bare `true`; an untick removes it. Its columns are kept here, for this
@@ -32,7 +35,7 @@
 	import { onDestroy, tick as flush } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { wording } from './strings.js';
-	import { saysRemoved } from './undo.svelte.js';
+	import { answerDraft, saysRemoved } from './undo.svelte.js';
 
 	// The surface's words, ambient from the editor root; the package's English
 	// off-tree, so this component renders standalone too.
@@ -68,7 +71,6 @@
 	import Icon from './icons/Icon.svelte';
 	import FieldLabel from './FieldLabel.svelte';
 	import ObjectField from './ObjectField.svelte';
-	import MatrixAdd from './MatrixAdd.svelte';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import ReviewRows from './ReviewRows.svelte';
 	import { splitReview, type DeepReview } from './review.js';
@@ -203,7 +205,11 @@
 	const titleEls: Record<string, HTMLInputElement | undefined> = $state({});
 	const colEls: Record<string, Subform | undefined> = $state({});
 	let rosterEl = $state<HTMLElement | undefined>();
-	let addEl = $state<{ focus: () => void } | undefined>();
+	let addEl = $state<HTMLButtonElement | undefined>();
+	/** The line the add opens, and what is typed in it. */
+	let waiting = $state(false);
+	let typed = $state('');
+	let lineEl = $state<HTMLInputElement | undefined>();
 	/** The rows' content read: the boundary's, or, while the set is the default, the
 	 *  literal's own leaf at the codec its declared type names. */
 	function readAt(path: PathStep[]): Content | undefined {
@@ -262,30 +268,79 @@
 	async function removeItem(id: string, name: string): Promise<void> {
 		const at = added.findIndex((item) => item.id === id);
 		commit(commitMember(map, id, undefined));
-		removed(t.strings.undoRemoved(name));
+		removed(t.strings.undoDeleted(name));
 		await flush();
-		// The caret goes where the row was: the next added item, else the add box.
+		// The caret goes where the row was: the next added item, else the add.
 		const next = added[at] ?? added[at - 1];
 		if (next) own(titleEls, next.id)?.focus();
 		else addEl?.focus();
 	}
-	// ── The add box ────────────────────────────────────────────────────────────
+	// ── The waiting line ───────────────────────────────────────────────────────
+	/** Open the line and take the focus to it, adding first what it already holds. */
+	async function openLine(): Promise<void> {
+		take(false);
+		waiting = true;
+		await flush();
+		lineEl?.focus();
+	}
+	/** Add what the line holds, which closes it. */
+	function take(land: boolean): void {
+		const title = typed.trim();
+		typed = '';
+		if (!title) return;
+		waiting = false;
+		void add(title, land);
+	}
+	/** Dismiss the line. The focus goes to the add, or `above`, for Backspace, to the item over it. */
+	async function dismiss(above = false): Promise<void> {
+		typed = '';
+		waiting = false;
+		await flush();
+		const last = above ? added.at(-1) : undefined;
+		if (last) own(titleEls, last.id)?.focus();
+		else addEl?.focus();
+	}
+	function onLineKey(e: KeyboardEvent): void {
+		if (e.isComposing) return;
+		if (e.key === 'Enter' && typed.trim()) {
+			e.preventDefault();
+			take(true);
+		} else if (e.key === 'Backspace' && !typed && !e.repeat) {
+			e.preventDefault();
+			void dismiss(true);
+		} else if (e.key === 'Escape' && typed) {
+			e.preventDefault();
+			e.stopPropagation();
+			typed = '';
+		}
+	}
+	// Undo from the empty line dismisses it first, being the last thing asked for.
+	$effect(
+		() =>
+			lineEl &&
+			answerDraft(
+				lineEl,
+				() => !typed,
+				() => void dismiss()
+			)
+	);
 	/** Add an item titled `title`. `land` off leaves the focus where it is: the add a
 	 *  blur made, the focus having gone where the user sent it. */
-	async function add(title: string, land = true): Promise<void> {
+	async function add(title: string, land: boolean): Promise<void> {
 		const id = addedId(title, taken);
 		commit(commitMember(map, id, memberWrite({}, title)));
 		expanded.add(id);
 		await flush();
 		const box = own(memberEls, id);
 		// The item's columns are what the author came to fill; a checklist has none, and
-		// the box stays where the next item is typed.
+		// the add is where the next item starts.
 		const first = Object.keys(schema.properties ?? {})[0];
 		if (land && first !== undefined) own(colEls, id)?.focusPath([first]);
+		else if (land) addEl?.focus();
 		if (box) bloom(box);
 	}
 
-	/** Take the caret: the first item's control, else the add box. */
+	/** Take the caret: the first item's control, else the add. */
 	export function focus(): void {
 		const first = members[0];
 		if (first) return own(tickEls, first.id)?.focus();
@@ -354,7 +409,7 @@
 			{t.strings.matrixHeld(heldCount, members.length + added.length)}
 		</span>
 	</div>
-	<div class="qm-matrix-tile qm-tile">
+	<div class="qm-tile">
 		<div
 			class={['qm-matrix-roster qm-wash', { 'qm-tracks': compact, compact }]}
 			data-default={defaulted ? '' : undefined}
@@ -431,16 +486,50 @@
 					{@render columns(item.id, name, true)}
 				</div>
 			{/each}
+			{#if waiting}
+				{@const name = t.strings.matrixItemTitle(label ?? '', added.length + 1)}
+				<div class="qm-member added waiting">
+					<div class="qm-member-head">
+						<span class="qm-tick" aria-hidden="true"></span>
+						<input
+							class="qm-input qm-focus-ring qm-member-title-input"
+							type="text"
+							dir="auto"
+							autocomplete="off"
+							aria-label={name}
+							placeholder={t.strings.arrayStanding}
+							bind:this={lineEl}
+							bind:value={typed}
+							onkeydown={onLineKey}
+							onblur={() => lineEl?.isConnected && take(false)}
+						/>
+						<button
+							type="button"
+							class="qm-icon-btn qm-focus-ring qm-member-remove"
+							data-qm-tip={t.strings.matrixRemove(name)}
+							aria-label={t.strings.matrixRemove(name)}
+							tabindex="-1"
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => dismiss()}><Icon name="x" /></button
+						>
+					</div>
+				</div>
+			{/if}
 		</div>
-		{#if schema.open}
-			<MatrixAdd
-				bind:this={addEl}
-				id={`${base}-add`}
-				label={t.strings.matrixAdd(label ?? '')}
-				onAdd={add}
-			/>
-		{/if}
 	</div>
+	{#if schema.open}
+		<!-- A press here leaves the focus in the line, whose words the press adds. -->
+		<div class="qm-add-below">
+			<button
+				type="button"
+				class="qm-chip qm-focus-ring qm-tap-floor"
+				bind:this={addEl}
+				aria-label={t.strings.matrixAdd(label ?? '')}
+				onmousedown={(e) => e.preventDefault()}
+				onclick={openLine}>+ {t.strings.arrayAdd}</button
+			>
+		</div>
+	{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} />
 </div>
@@ -494,7 +583,7 @@
 		gap: var(--_qm-space);
 	}
 	/* The label row, the array's own shape: this component owns the label track
-	 (`Field.svelte`), and the count stands where the add chip would. */
+	 (`Field.svelte`), and the count ends it. */
 	.qm-matrix-header {
 		display: flex;
 		align-items: center;
@@ -506,11 +595,6 @@
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
-	}
-	/* The members and the add line under them, in the field's one box. */
-	.qm-matrix-tile {
-		display: flex;
-		flex-direction: column;
 	}
 	/* The roster, one member to a row in declaration order, rounded for the wash
 	 (`washBox`) to the box it fills. */
@@ -685,7 +769,9 @@
 		box-shadow: none;
 	}
 	/* The remove is an array row's cross: offered by the row
-	 the pointer or the focus is in, and destructive under the pointer. */
+	 the pointer or the focus is in, and destructive under the pointer. Its glyph waits and the
+	 button stays (INVARIANTS §"A tap reaches what it lands on"), drawn at rest where nothing
+	 hovers. */
 	.qm-member-remove {
 		flex-shrink: 0;
 		color: var(--_qm-ink-label);
@@ -698,6 +784,18 @@
 	.qm-member.added:hover > .qm-member-head > .qm-member-remove,
 	.qm-member.added:focus-within > .qm-member-head > .qm-member-remove {
 		opacity: 1;
+	}
+	@media (hover: hover) {
+		.qm-member-remove > :global(svg) {
+			opacity: 0;
+			transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+		}
+		.qm-member.added:is(:hover, :focus-within)
+			> .qm-member-head
+			> .qm-member-remove
+			> :global(svg) {
+			opacity: 1;
+		}
 	}
 	.qm-member-remove:hover {
 		background: var(--_qm-surface-hover);

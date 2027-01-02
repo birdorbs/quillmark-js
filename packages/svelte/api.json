@@ -29,6 +29,7 @@
 		"FillStringsInput": "type",
 		"FormatDiagnostic": "type",
 		"Landing": "type",
+		"MovedCard": "type",
 		"Place": "type",
 		"Preview": "value",
 		"PreviewController": "type",

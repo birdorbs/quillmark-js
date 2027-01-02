@@ -60,6 +60,7 @@ import {
 	type FigureStrings
 } from './figure-chrome.js';
 import { atomPlugin, type AtomStrings } from './inline-atoms.js';
+import { equationPlugin } from './equations.js';
 import { figurePlugin } from './figure.js';
 import { isImage } from './figure-shape.js';
 import { labelPlugin } from './labels.js';
@@ -219,6 +220,9 @@ export interface CreateFieldOpts {
 	onSlash?(state: SlashState | undefined): void;
 	/** The slash surface's wording, read per decoration pass; read only beside {@link onSlash}. */
 	slashStrings?: () => SlashStrings;
+	/** The `/` menu's Link was picked in `view`: the caller asks for the address and writes the link
+	 *  at the caret. Absent, the menu has no Link. */
+	onLink?(view: EditorView): void;
 	/** Where the document's images live: with one, an image island draws its picture and a
 	 *  pasted PNG or JPEG lands as one (`images.ts`). */
 	attachments?: AttachmentStore;
@@ -270,10 +274,6 @@ export interface CreateFieldOpts {
 	/** The schema's `max:` on the field: a character count no edit takes the leaf past
 	 *  (`cap.ts`). */
 	cap?: TextCap;
-	/** The placeholder goes at the leaf's first edit: the edit answers the leaf, and
-	 * emptied it holds an empty answer, which prints empty. Absent, the placeholder
-	 * returns whenever the leaf is empty. */
-	placeholderUntilEdit?: boolean;
 	/** An edit leaving the leaf empty removes the field: an optional cell (`t?`), whose
 	 * unanswered `none` is what the empty leaf draws and an empty answer would hide. */
 	emptyUnsets?: boolean;
@@ -1042,6 +1042,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				inline,
 				slash,
 				slashStrings: opts.slashStrings,
+				onLink: opts.onLink,
 				refs,
 				onRefs,
 				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
@@ -1054,7 +1055,6 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				// given one later; the plugin draws nothing while the text is empty.
 				placeholder: () => placeholderText,
 				placeholderInvites: () => placeholderInvites,
-				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
 					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!)] : []),
@@ -1591,7 +1591,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
  * the base keymap, the URL paste that links a selection (`link-paste.ts`), the drag that moves
  * between leaves (`drag-move.ts`), the island pair where the schema holds islands ({@link
  * pastAtomPlugin}, the island paste of `islands.ts`), and last the block leaf's own shapes: the gap
- * cursor, the one-holder labels (`labels.ts`), table paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
+ * cursor, how an equation is set (`equations.ts`), the one-holder labels (`labels.ts`), table paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
  * (`tasks.ts`). A one-line leaf's paste joins its lines (`line-paste.ts`).
  *
  * Mark-shaped plugins read the schema rather than a flag: over a mark-free schema the shorthand
@@ -1605,6 +1605,7 @@ export function proseLeafPlugins(
 		slash?: (state: SlashState | undefined) => void;
 		/** The empty line's hint, read live; drawn only beside `slash`. */
 		slashStrings?: () => SlashStrings;
+		onLink?: (view: EditorView) => void;
 		/** What the leaf's references are drawn and written through, and the `@` menu's report channel,
 		 *  absent where the leaf writes none. */
 		refs?: RefHost;
@@ -1624,8 +1625,6 @@ export function proseLeafPlugins(
 		placeholder?: () => string | undefined;
 		/** {@link CreateFieldOpts.placeholderInvites}, read live as the placeholder is. */
 		placeholderInvites?: () => boolean;
-		/** {@link CreateFieldOpts.placeholderUntilEdit}. */
-		placeholderUntilEdit?: boolean;
 		/** {@link CreateFieldOpts.cap}. Ahead of every other paste handler, which a paste
 		 *  it cuts never reaches. */
 		cap?: TextCap;
@@ -1640,7 +1639,7 @@ export function proseLeafPlugins(
 	];
 	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
 	if (isBlockSchema(schema)) list.push(figurePlugin());
-	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
+	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings, opts.onLink));
 	if (opts.refs && opts.onRefs) list.push(...refMenuPlugins(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
@@ -1660,6 +1659,7 @@ export function proseLeafPlugins(
 	if (isBlockSchema(schema))
 		list.push(
 			gapCursor(),
+			equationPlugin(),
 			labelPlugin(() => labelsPast(opts.refs)),
 			tablePastePlugin(),
 			tableCopyPlugin(),
@@ -1752,33 +1752,27 @@ function pastAtomPlugin(): Plugin {
 /**
  * The empty leaf's ghost: a node decoration stamps the sole empty textblock with a class and the
  * ghost text, which `prose.css` draws from the attribute, so the text never enters the document or
- * a `pmToContent` export. Under `placeholderUntilEdit` it is stamped only until the state's first
- * edit. An inline leaf's ghost keeps to one line (`qm-prose-placeholder-line`), and an invitation is
- * marked as one (`qm-prose-placeholder-invite`), which the slash hint takes the place of. The text
- * is read per decoration pass, so moving the ghost is a re-render.
+ * a `pmToContent` export. An empty code block draws its own box and takes none. An inline leaf's
+ * ghost keeps to one line (`qm-prose-placeholder-line`), and an invitation is marked as one
+ * (`qm-prose-placeholder-invite`), which the slash hint takes the place of. The text is read per
+ * decoration pass, so moving the ghost is a re-render.
  */
 function ghostPlugin(opts: {
 	inline: boolean;
 	placeholder?: () => string | undefined;
 	placeholderInvites?: () => boolean;
-	placeholderUntilEdit?: boolean;
-}): Plugin<boolean> {
-	const key = new PluginKey<boolean>('qm-ghost');
-	return new Plugin<boolean>({
-		key,
-		state: {
-			init: () => false,
-			apply: (tr, edited) => edited || tr.docChanged
-		},
+}): Plugin {
+	return new Plugin({
 		props: {
-			decorations(state) {
-				const edited = key.getState(state);
-				const text = edited && opts.placeholderUntilEdit ? undefined : opts.placeholder?.();
+			decorations({ doc }) {
+				const text = opts.placeholder?.();
 				if (!text) return null;
-				const { doc } = state;
 				const first = doc.firstChild;
 				const empty =
-					doc.childCount === 1 && !!first && first.isTextblock && first.content.size === 0;
+					doc.childCount === 1 &&
+					!!first?.isTextblock &&
+					!first.type.spec.code &&
+					first.content.size === 0;
 				if (!empty) return null;
 				const attrs: Record<string, string> = {
 					class: [

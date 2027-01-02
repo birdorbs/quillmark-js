@@ -48,6 +48,17 @@ const kindLine = (card: HTMLElement) =>
 	header(card).querySelector('.qm-field-kind')?.textContent?.trim();
 
 describe('a card title', () => {
+	it('goes on by Tab to what the card holds, and not to the controls beside it', () => {
+		const { target } = mountEditor(q, parse('# finding ::', '', '# finding :: Rust'));
+		const card = cards(target)[0]!;
+		const stops = [
+			...card.querySelectorAll<HTMLElement>("[contenteditable='true'], input, button")
+		].filter((el) => el.getAttribute('tabindex') !== '-1');
+		const next = stops[stops.indexOf(leaf(header(card))) + 1];
+		expect(next).toBeDefined();
+		expect(header(card).contains(next!)).toBe(false);
+	});
+
 	it('draws a blank one as a title to write, under the kind the card is named by', () => {
 		const { target } = mountEditor(
 			q,

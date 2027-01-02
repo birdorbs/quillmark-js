@@ -1,6 +1,7 @@
 <!--
- The document's bibliography: BibTeX source, drawn as a button that counts the works in it and opens
- the list of them in a dialog, or in a pane where the host gives it a box beside the text. The list
+ The document's bibliography: BibTeX source, edited as the list of its works in a dialog, or in a
+ pane where the host gives it a box beside the text. The text opens it, by its `@` menu and its
+ citations, and the page draws a button for it only where something in it needs the writer. The list
  names each work as the `@` menu names it. One form both adds a work and edits one: under the list
  for a new one, which an empty list is alone, and in a row for the work it opens. A switch over it
  shows the same work as BibTeX, which for a new one also takes a paste or a file. An entry the form
@@ -15,7 +16,7 @@
 -->
 <script lang="ts">
 	import './controls.css';
-	import { flushSync, tick, untrack } from 'svelte';
+	import { flushSync, onDestroy, tick, untrack } from 'svelte';
 	import type { Diagnostic, QuillFieldSchema } from '@quillmark/wasm';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
@@ -31,12 +32,17 @@
 		type SourceFields
 	} from '../core/codec/bibtex.js';
 	import { entryName } from '../core/codec/refs.js';
+	import { openLineMenu, type LineMenu } from '../core/linemenu.js';
+	import { byPointer } from '../core/modality.js';
 	import { createLifespan } from '../core/teardown.js';
 	import type { DeepDiagnostic } from './diagnostics.js';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import Icon from './icons/Icon.svelte';
+	import LineHandle from './LineHandle.svelte';
+	import { reorder, reorderArm } from './motion.js';
 	import ObjectField from './ObjectField.svelte';
 	import { paper } from './paper.js';
+	import { rowDrag } from './rowdrag.svelte.js';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
 	import { isRestoring, removalNotice, type Removal } from './undo.svelte.js';
@@ -52,12 +58,14 @@
 		id?: string;
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
+		/** Nothing on the page opens it: the text does, by its `@` menu and its citations. */
+		quiet?: boolean;
 		/** What the engine says of the source, marked on the button and said in the dialog, where it can
 		 *  be mended. */
 		diagnostics?: Diagnostic[];
 		onCommit: (v: string | undefined) => void;
 	}
-	let { value, label, id, describedBy, diagnostics, onCommit }: Props = $props();
+	let { value, label, id, describedBy, quiet = false, diagnostics, onCommit }: Props = $props();
 
 	type Part = BibPart & { id: string };
 
@@ -172,6 +180,8 @@
 	const stray = $derived(!works.length && hasStray(held) ? held : '');
 	const draft = $derived(typed ?? stray);
 	let note = $state('');
+	/** What was given reads as no work, which the note says. */
+	const refused = $derived(note === t.strings.bibliographyRefused);
 	/** The side of the box that was turned to. Text in the field that names no work is on the
 	 *  BibTeX side, where it can be mended. */
 	let turned = $state<'form' | 'code'>();
@@ -257,9 +267,10 @@
 	// ── The dialog ──────────────────────────────────────────────────────────────
 	/** The dialog's contents are drawn: while it is open. */
 	let shown = $state(false);
-	/** Take the focus on the button, the dialog staying shut. */
+	/** Take the focus on the button, the dialog staying shut, or where none is drawn in the dialog. */
 	export function focus(): void {
-		buttonEl?.focus();
+		if (buttonEl) buttonEl.focus();
+		else show();
 	}
 	/** What a work added now is wanted for: the text it was asked for from. */
 	let wanted: ((key: string) => void) | undefined;
@@ -271,6 +282,17 @@
 		flushSync(() => (adding = true));
 		show();
 		(formEl ?? boxEl)?.focus();
+	}
+	/** Open the list with the work `key` names unfolded. */
+	export function edit(key: string): void {
+		wanted = undefined;
+		show();
+		const part = works.find((p) => p.entry?.key === key);
+		if (!part) return;
+		flushSync(() => unfolded.add(part.id));
+		const row = rowButton(part);
+		row?.focus({ preventScroll: true });
+		row?.scrollIntoView?.({ block: 'start' });
 	}
 	/** Open the list, on the form where it holds no work. The browser gives the focus back to
 	 *  whatever had it once the dialog shuts, a caret in the text included. */
@@ -350,6 +372,8 @@
 		unfolded.clear();
 		coded.clear();
 		editings.clear();
+		menu?.close();
+		hovered = focused = undefined;
 		settle();
 	}
 	/** The press began on the ground around the dialog, so one that ends there shuts it: a
@@ -413,17 +437,19 @@
 		if (code) {
 			shownAs = written();
 			mends &&= !!from;
-			typed = shownAs || undefined;
+			typed = shownAs || typed;
 		} else {
 			// Text left as the form wrote it is the form as it stood, a year half typed included.
-			if (blank(draft)) {
+			// What the form cannot show waits on its side.
+			const waits = formable ? undefined : draft;
+			if (blank(draft) || waits) {
 				fields = NO_SOURCE;
 				from = undefined;
 			} else if (draft !== shownAs) {
 				fields = readSource(draft, strings)!;
 				from = { text: draft, was: fields };
 			}
-			typed = undefined;
+			typed = waits;
 		}
 		turned = code ? 'code' : 'form';
 	}
@@ -536,7 +562,7 @@
 		}
 		const text = editEntry(base, was, sound, strings);
 		editings.set(part.id, { base, was, now, text });
-		if (text !== part.text) edit(part, text);
+		if (text !== part.text) rewrite(part, text);
 	}
 	function onFormKey(e: KeyboardEvent, part: Part): void {
 		if (e.key !== 'Enter' || e.isComposing) return;
@@ -548,7 +574,7 @@
 	function settle(): void {
 		parts = cut(joined(parts), parts);
 	}
-	function edit(part: Part, text: string): void {
+	function rewrite(part: Part, text: string): void {
 		const read = bibParts(text).find((p) => p.work);
 		parts = parts.map((p) =>
 			p.id === part.id
@@ -569,12 +595,84 @@
 		const name = nameOf(part);
 		unfolded.delete(part.id);
 		commit(joined([...parts.slice(0, from), ...parts.slice(until)]));
-		offered = notice?.say(t.strings.undoRemoved(name));
+		offered = notice?.say(t.strings.undoDeleted(name));
 		void tick().then(() => {
 			const row = rowButton(next);
 			if (row) row.focus();
 			else rest();
+			// The row that went took the last press with it.
+			focused = next?.id;
 		});
+	}
+	/** Stand work `k` at place `to` among the works. What is between them, a comment or a string,
+	 *  keeps its place. */
+	function move(k: number, to: number, trip = true): void {
+		if (!movable || to === k || to < 0 || to >= works.length) return;
+		const pressed = document.activeElement;
+		const order = works.slice();
+		const [part] = order.splice(k, 1);
+		order.splice(to, 0, part!);
+		if (trip) arm.arm();
+		let n = 0;
+		parts = parts.map((p) => (p.work ? order[n++]! : p));
+		commit(joined(parts));
+		// A node moved in the DOM is a node the browser blurred.
+		void tick().then(() => {
+			if (pressed instanceof HTMLElement && rowEls[part!.id]?.contains(pressed)) pressed.focus();
+			else if (trip) rowButton(part)?.focus({ preventScroll: true });
+			focused = part!.id;
+		});
+	}
+	/** A work not read to its end would run into whatever came to stand after it. */
+	const movable = $derived(works.length > 1 && works.every((p) => isWhole(p.text)));
+	const arm = reorderArm();
+	span.onEnd(arm.cancel);
+	const rowEls: Record<string, HTMLElement | undefined> = {};
+	let handleEl: HTMLElement | undefined = $state();
+	const drag = rowDrag({
+		count: () => works.length,
+		box: (k) => rowEls[works[k]!.id]?.getBoundingClientRect(),
+		carry(k, by) {
+			const row = rowEls[works[k]!.id];
+			if (row) row.style.translate = by ? `0 ${by}px` : '';
+		},
+		// A finger has carried the row there, so it makes no trip of its own.
+		move: (k, to, touch) => move(k, to, !touch)
+	});
+	onDestroy(drag.release);
+
+	/** The row the pointer is on, the one last pressed or reached by the keyboard, and the one
+	 *  whose menu is up. */
+	let hovered = $state<string>();
+	let focused = $state<string>();
+	let menuRow = $state<string>();
+	let menu: LineMenu | undefined;
+	const handled = $derived(
+		works.find((_, k) => drag.lifted(k))?.id ?? menuRow ?? hovered ?? focused
+	);
+	onDestroy(() => menu?.close());
+	function pressHandle(part: Part): void {
+		if (drag.travelled()) return;
+		if (menu) return menu.close();
+		const row = rowButton(part);
+		if (!handleEl || !row) return;
+		menuRow = part.id;
+		menu = openLineMenu({
+			trigger: handleEl,
+			label: nameOf(part),
+			beside: () => row.getBoundingClientRect(),
+			items: [{ label: t.strings.tableDeleteLine, run: () => remove(part) }],
+			closed: () => {
+				menu = undefined;
+				menuRow = undefined;
+			}
+		});
+	}
+	function onMoveKey(e: KeyboardEvent, k: number): void {
+		if (!e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+		if (e.defaultPrevented || drag.held() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+		e.preventDefault();
+		move(k, e.key === 'ArrowUp' ? k - 1 : k + 1);
 	}
 	function onRowKey(e: KeyboardEvent, part: Part): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
@@ -603,28 +701,28 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={root}
-	class={['qm-bibliography', { over }]}
+	class={['qm-bibliography', { over, quiet }]}
 	ondragover={dragged}
 	ondragleave={() => (over = false)}
 	ondrop={dropped}
 	onpaste={pasted}
 >
-	<button
-		bind:this={buttonEl}
-		type="button"
-		class="qm-focus-ring qm-bib-button"
-		{id}
-		aria-haspopup="dialog"
-		aria-describedby={describedBy}
-		onclick={show}
-	>
-		<span>{label}</span>
-		{#if works.length}<span class="qm-bib-count">{works.length}</span>{/if}
-		{#if diagnostics?.length}
-			<span class="qm-flag" aria-hidden="true"></span>
-			<span class="qm-visually-hidden">{t.strings.groupFlagged}</span>
-		{/if}
-	</button>
+	{#if !quiet}<button
+			bind:this={buttonEl}
+			type="button"
+			class="qm-focus-ring qm-bib-button"
+			{id}
+			aria-haspopup="dialog"
+			aria-describedby={describedBy}
+			onclick={show}
+		>
+			<span>{label}</span>
+			{#if works.length}<span class="qm-bib-count">{works.length}</span>{/if}
+			{#if diagnostics?.length}
+				<span class="qm-flag" aria-hidden="true"></span>
+				<span class="qm-visually-hidden">{t.strings.groupFlagged}</span>
+			{/if}
+		</button>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 	<!-- A press on the dialog itself is on the ground around it: its contents cover its box. Escape
 	 is the browser's, and arrives as `cancel`, which the file picker also raises. -->
@@ -670,9 +768,10 @@
 	words: string,
 	code: boolean,
 	text: string | undefined,
-	onTurn: (code: boolean) => void
+	onTurn: (code: boolean) => void,
+	refused = false
 )}
-	{@const form = text === undefined}
+	{@const form = text === undefined || refused}
 	<div class="qm-bib-over">
 		<span class="qm-bib-why" {id}>
 			{form
@@ -698,157 +797,189 @@
 {/snippet}
 
 {#snippet list()}
-	<div class={['qm-bib-list', { 'qm-tile': works.length }]} role="group" aria-label={label}>
-		{#each works as part (part.id)}
-			{@const unfold = unfolded.has(part.id)}
-			{@const name = nameOf(part)}
-			{@const title = titleOf(part)}
-			<div class="qm-bib-row" data-qm-part={part.id}>
-				<div class="qm-bib-head">
-					<button
-						type="button"
-						id={`qm-${uid}-${part.id}`}
-						class="qm-control-box qm-focus-ring qm-bib-summary"
-						aria-expanded={unfold}
-						aria-keyshortcuts="Meta+Backspace Control+Backspace"
-						onclick={() => toggle(part)}
-						onkeydown={(e) => onRowKey(e, part)}
-					>
-						<Icon name="chevron-right" size={CHEVRON} class="qm-disclosure" />
-						<span class="qm-bib-words">
-							{name}{#if title}{' '}<span class="qm-bib-title">{title}</span>{/if}
-						</span>
-					</button>
-					<button
-						type="button"
-						class="qm-icon-btn qm-focus-ring qm-bib-remove"
-						data-qm-tip={t.strings.arrayRemove}
-						aria-label={t.strings.arrayRowAction(t.strings.arrayRemove, name)}
-						tabindex="-1"
-						onclick={() => remove(part)}><Icon name="x" /></button
-					>
-				</div>
-				{#if unfold}
-					{@const editing = editingOf(part)}
-					{@const code = !editing || coded.has(part.id)}
-					<div class="qm-bib-entry">
-						{@render sides(
-							`qm-${uid}-${part.id}-why`,
-							'',
-							code,
-							editing ? undefined : part.text,
-							(code) => turnRow(part, code)
-						)}
-						{#if editing && !code}
-							<!-- svelte-ignore a11y_no_static_element_interactions -->
-							<div
-								onfocusout={() => {
-									const faults = faultsOf(editing.now, editing.was);
-									if (faults.length) editings.set(part.id, { ...editing, wrong: faults });
-								}}
-							>
-								<ObjectField
-									value={{ ...editing.now }}
-									properties={propertiesOf(editing.now, editing.was)}
-									flat
-									placed
-									labelledBy={`qm-${uid}-${part.id}`}
-									idBase={`qm-${uid}-${part.id}-source`}
-									contentAt={() => undefined}
-									onCommit={(v) => fill(part, editing, v)}
-									onCellKey={(e) => onFormKey(e, part)}
-									diagnostics={editing.wrong}
-								/>
-							</div>
-						{:else}
-							<textarea
-								class="qm-input qm-focus-ring qm-bib-source"
-								rows={Math.min(14, Math.max(3, part.text.split('\n').length))}
-								spellcheck="false"
-								autocapitalize="off"
-								dir="auto"
-								aria-label={name}
-								value={part.text}
-								oninput={(e) => {
-									coded.add(part.id);
-									edit(part, e.currentTarget.value);
-								}}
-								onblur={settle}></textarea>
-						{/if}
-					</div>
-				{/if}
-			</div>
-		{/each}
-		{#if boxed}
-			<div class="qm-bib-box">
-				{@render sides(
-					`qm-${uid}-why`,
-					t.strings.refNew,
-					coding,
-					!coding || formable ? undefined : draft,
-					turn
-				)}
-				{#if !coding}<ObjectField
-						bind:this={formEl}
-						value={{ ...fields }}
-						properties={propertiesOf(fields, from?.was)}
-						flat
-						placed
-						idBase={`qm-${uid}-source`}
-						contentAt={() => undefined}
-						onCommit={(v) => {
-							fields = { ...NO_SOURCE, ...v };
-							wrong = [];
-						}}
-						onCellKey={onFieldKey}
-						diagnostics={wrong}
-					/>{:else}<textarea
-						bind:this={boxEl}
-						class="qm-input qm-focus-ring"
-						rows={works.length ? 4 : 10}
-						spellcheck="false"
-						autocapitalize="off"
-						dir="auto"
-						placeholder={t.strings.bibliographyGhost}
-						aria-label={t.strings.bibliographyGhost}
-						aria-describedby={note ? noteId : undefined}
-						value={draft}
-						oninput={onBoxInput}
-						onkeydown={onBoxKey}></textarea>{/if}
-				<div class="qm-bib-foot">
-					{#if !coding || !blank(draft)}
+	<div class="qm-bib-list" role="group" aria-label={label}>
+		<div class={{ 'qm-tile': works.length }}>
+			{#each works as part, k (part.id)}
+				{@const unfold = unfolded.has(part.id)}
+				{@const name = nameOf(part)}
+				{@const title = titleOf(part)}
+				<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+				<div
+					class={[
+						'qm-bib-row',
+						{ held: part.id === menuRow, lifted: drag.lifted(k), carried: drag.carried(k) }
+					]}
+					data-qm-part={part.id}
+					data-drop={drag.dropSide(k)}
+					bind:this={rowEls[part.id]}
+					animate:reorder={arm.armed}
+					onpointerenter={(e) => {
+						if (e.pointerType !== 'touch') hovered = part.id;
+					}}
+					onpointerleave={() => (hovered = undefined)}
+					onfocusin={(e) => {
+						if (!byPointer(e.currentTarget.closest<HTMLElement>('[data-qm-root]') ?? undefined))
+							focused = part.id;
+					}}
+					onfocusout={(e) => {
+						if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused = undefined;
+					}}
+					onclick={() => (focused = part.id)}
+					onkeydown={(e) => onMoveKey(e, k)}
+				>
+					<div class="qm-bib-head">
 						<button
 							type="button"
-							class="qm-chip qm-focus-ring"
-							onclick={() => (coding ? take(draft, true) : addFields())}
+							id={`qm-${uid}-${part.id}`}
+							class="qm-control-box qm-focus-ring qm-bib-summary"
+							aria-expanded={unfold}
+							aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace"
+							onclick={() => toggle(part)}
+							onkeydown={(e) => onRowKey(e, part)}
 						>
-							{t.strings.arrayAdd}
+							<Icon name="chevron-right" size={CHEVRON} class="qm-disclosure" />
+							<span class="qm-bib-words">
+								{name}{#if title}{' '}<span class="qm-bib-title">{title}</span>{/if}
+							</span>
 						</button>
-					{/if}
-					{#if coding}
-						<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
-							{t.strings.bibliographyFile}
-						</button>
-					{/if}
-					{#if works.length}
-						<button type="button" class="qm-chip qm-focus-ring" onclick={closeBox}>
-							{t.strings.bibliographyCancel}
-						</button>
+						{#if handled === part.id}
+							<LineHandle
+								bind:el={handleEl}
+								{drag}
+								{k}
+								label={t.strings.arrayRowAction(t.strings.arrayRowMenu, name)}
+								{movable}
+								open={menuRow === part.id}
+								onpress={() => pressHandle(part)}
+								onlift={() => menu?.close()}
+							/>
+						{/if}
+					</div>
+					{#if unfold}
+						{@const editing = editingOf(part)}
+						{@const code = !editing || coded.has(part.id)}
+						<div class="qm-bib-entry">
+							{@render sides(
+								`qm-${uid}-${part.id}-why`,
+								'',
+								code,
+								editing ? undefined : part.text,
+								(code) => turnRow(part, code)
+							)}
+							{#if editing && !code}
+								<!-- svelte-ignore a11y_no_static_element_interactions -->
+								<div
+									onfocusout={() => {
+										const faults = faultsOf(editing.now, editing.was);
+										if (faults.length) editings.set(part.id, { ...editing, wrong: faults });
+									}}
+								>
+									<ObjectField
+										value={{ ...editing.now }}
+										properties={propertiesOf(editing.now, editing.was)}
+										flat
+										placed
+										labelledBy={`qm-${uid}-${part.id}`}
+										idBase={`qm-${uid}-${part.id}-source`}
+										contentAt={() => undefined}
+										onCommit={(v) => fill(part, editing, v)}
+										onCellKey={(e) => onFormKey(e, part)}
+										diagnostics={editing.wrong}
+									/>
+								</div>
+							{:else}
+								<textarea
+									class="qm-input qm-focus-ring qm-bib-source"
+									rows={Math.min(14, Math.max(3, part.text.split('\n').length))}
+									spellcheck="false"
+									autocapitalize="off"
+									dir="auto"
+									aria-label={name}
+									value={part.text}
+									oninput={(e) => {
+										coded.add(part.id);
+										rewrite(part, e.currentTarget.value);
+									}}
+									onblur={settle}></textarea>
+							{/if}
+						</div>
 					{/if}
 				</div>
-			</div>
-		{:else}
-			<div class="qm-bib-foot">
+			{/each}
+			{#if boxed}
+				<div class="qm-bib-box">
+					{@render sides(
+						`qm-${uid}-why`,
+						t.strings.refNew,
+						coding,
+						!coding || formable ? undefined : draft,
+						turn,
+						refused
+					)}
+					{#if !coding}<ObjectField
+							bind:this={formEl}
+							value={{ ...fields }}
+							properties={propertiesOf(fields, from?.was)}
+							flat
+							placed
+							idBase={`qm-${uid}-source`}
+							contentAt={() => undefined}
+							onCommit={(v) => {
+								fields = { ...NO_SOURCE, ...v };
+								wrong = [];
+							}}
+							onCellKey={onFieldKey}
+							diagnostics={wrong}
+						/>{:else}<textarea
+							bind:this={boxEl}
+							class="qm-input qm-focus-ring"
+							rows={works.length ? 4 : 10}
+							spellcheck="false"
+							autocapitalize="off"
+							dir="auto"
+							placeholder={t.strings.bibliographyGhost}
+							aria-label={t.strings.bibliographyGhost}
+							aria-describedby={note ? noteId : undefined}
+							aria-invalid={refused || undefined}
+							value={draft}
+							oninput={onBoxInput}
+							onkeydown={onBoxKey}></textarea>{/if}
+					<div class="qm-bib-foot">
+						{#if !coding || !blank(draft)}
+							<button
+								type="button"
+								class="qm-chip qm-focus-ring"
+								onclick={() => (coding ? take(draft, true) : addFields())}
+							>
+								{t.strings.arrayAdd}
+							</button>
+						{/if}
+						{#if coding}
+							<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
+								{t.strings.bibliographyFile}
+							</button>
+						{/if}
+						{#if works.length}
+							<button type="button" class="qm-chip qm-focus-ring" onclick={closeBox}>
+								{t.strings.bibliographyCancel}
+							</button>
+						{/if}
+					</div>
+				</div>
+			{/if}
+		</div>
+		{#if !boxed}
+			<div class="qm-add-below">
 				<button
 					bind:this={addEl}
 					type="button"
-					class="qm-chip qm-focus-ring"
+					class="qm-chip qm-focus-ring qm-tap-floor"
 					aria-label={t.strings.arrayAddTo(label)}
 					onclick={openBox}>+ {t.strings.arrayAdd}</button
 				>
 			</div>
 		{/if}
-		<p id={noteId} class="qm-bib-note" role="status">{note}</p>
+		<p id={noteId} class={['qm-bib-note', { refused }]} role="status">{note}</p>
 		<input
 			bind:this={fileEl}
 			class="qm-visually-hidden"
@@ -902,6 +1033,9 @@
 			var(--_qm-tap-min),
 			calc(var(--_qm-text-body) * var(--_qm-leading-tight) + 5 * var(--_qm-space))
 		);
+	}
+	.qm-bibliography.quiet {
+		min-height: 0;
 	}
 	.qm-bib-button::after {
 		content: '';
@@ -992,7 +1126,7 @@
 		max-width: none;
 		max-height: min(48rem, 100dvh - 2 * var(--_qm-space-5));
 		padding: 0;
-		border: var(--_qm-border-width) solid var(--_qm-border);
+		border: var(--_qm-border-width) solid var(--_qm-border-raised);
 		border-radius: var(--_qm-radius);
 		background: var(--_qm-page);
 		box-shadow: var(--_qm-lift);
@@ -1062,7 +1196,7 @@
 		pointer-events: none;
 	}
 	.qm-bib-row + .qm-bib-row,
-	.qm-bib-row + :is(.qm-bib-foot, .qm-bib-box) {
+	.qm-bib-row + .qm-bib-box {
 		border-block-start: var(--_qm-border-width) solid var(--_qm-well-edge);
 	}
 	.qm-bib-head {
@@ -1079,7 +1213,7 @@
 		min-height: max(var(--_qm-tap-min), var(--_qm-box-line));
 		box-sizing: border-box;
 		padding-block: 0;
-		padding-inline: var(--_qm-nest) var(--_qm-tap-min);
+		padding-inline: var(--_qm-nest);
 		border-radius: var(--_qm-radius);
 		background: transparent;
 		box-shadow: none;
@@ -1099,28 +1233,44 @@
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 	}
-	.qm-bib-remove {
+	/* A list's row under its menu and its drag (`ArrayField`). */
+	.qm-bib-row {
+		position: relative;
+	}
+	.qm-bib-row.held > .qm-bib-head {
+		background: color-mix(in oklab, var(--_qm-accent) 12%, var(--_qm-surface));
+		border-radius: var(--_qm-radius);
+	}
+	.qm-bib-row.carried {
+		z-index: 3;
+		border-radius: var(--_qm-radius);
+		background: var(--_qm-surface-raised);
+		box-shadow:
+			inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge),
+			var(--_qm-rise);
+	}
+	.qm-bib-row.lifted:not(.carried) > .qm-bib-head > .qm-bib-summary {
+		opacity: var(--_qm-opacity-muted);
+	}
+	.qm-bib-row[data-drop]::before {
+		content: '';
 		position: absolute;
-		inset-block: 0;
-		inset-inline-end: 0;
-		width: var(--_qm-tap-min);
-		padding: 0;
-		color: var(--_qm-ink-label);
-		opacity: 0;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+		inset-inline: 0;
+		z-index: 4;
+		height: var(--_qm-ring-width);
+		border-radius: var(--_qm-radius-pill);
+		background: var(--_qm-accent);
+		pointer-events: none;
 	}
-	.qm-bib-head:hover > .qm-bib-remove,
-	.qm-bib-row:focus-within > .qm-bib-head > .qm-bib-remove {
-		opacity: 1;
+	.qm-bib-row[data-drop='before']::before {
+		top: calc(-0.5 * var(--_qm-ring-width));
 	}
-	@media (hover: none) {
-		.qm-bib-remove {
-			opacity: 1;
-		}
+	.qm-bib-row[data-drop='after']::before {
+		bottom: calc(-0.5 * var(--_qm-ring-width));
 	}
-	.qm-bib-remove:hover {
-		background: var(--_qm-danger-tint);
-		color: var(--_qm-danger);
+	.qm-bibliography textarea[aria-invalid] {
+		box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
+		background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
 	}
 	.qm-bibliography textarea {
 		display: block;
@@ -1160,19 +1310,18 @@
 	.qm-bib-foot > button {
 		font-weight: var(--_qm-weight-mid);
 	}
-	.qm-tile > .qm-bib-foot {
-		margin-inline-start: 0;
-		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));
+	.qm-bib-list > .qm-add-below {
+		margin-block-start: var(--_qm-space);
 	}
 	.qm-bib-note {
 		margin: 0;
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 	}
-	.qm-bib-note:not(:empty) {
-		padding-block-end: var(--_qm-space-2);
+	.qm-bib-note.refused {
+		color: var(--_qm-danger);
 	}
-	.qm-tile > .qm-bib-note {
-		padding-inline: var(--_qm-space-3);
+	.qm-bib-note:not(:empty) {
+		padding-block: var(--_qm-space) var(--_qm-space-2);
 	}
 </style>

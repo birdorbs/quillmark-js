@@ -19,14 +19,12 @@ import {
 	declaredContent,
 	printedText,
 	bodyInvitation,
-	resolveBodyGhost,
 	addedId,
 	matrixDeclares,
 	matrixEmpty,
 	pastedGrid,
 	pastedCell
 } from '$lib/visual/structure';
-import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quill } from '../helpers/fixtures.js';
 
 const f = (over: Partial<QuillFieldSchema>): QuillFieldSchema =>
@@ -99,18 +97,6 @@ describe('against the real showcase schema', () => {
 		expect(sections.flatMap((s) => s.fields.map((m) => m.name)).sort()).toEqual(
 			models.map((m) => m.name).sort()
 		);
-	});
-});
-
-// The empty body's ghost, by precedence. The mounted rungs below the default are
-// `ghosts.svelte.test.ts`'s.
-describe('resolveBodyGhost', () => {
-	const BUILT_IN = DEFAULT_VISUAL_STRINGS.bodyGhost;
-
-	it('prefers a resolved `default:` over every invitation', () => {
-		// The default is the only ghost that describes the render, so wording never
-		// displaces it; a consumer cannot hide what prints when nothing is written.
-		expect(resolveBodyGhost('THE DEFAULT', 'witty', BUILT_IN)).toBe('THE DEFAULT');
 	});
 });
 
@@ -306,6 +292,8 @@ describe('pastedGrid + pastedCell', () => {
 		const cell = (type: string, raw: string, extra: Partial<QuillFieldSchema> = {}) =>
 			pastedCell({ type, ...extra } as QuillFieldSchema, raw);
 		expect(cell('number', ' 1,200.5 ')).toEqual({ value: 1200.5 });
+		expect(cell('integer', '$1,200')).toEqual({ value: 1200 });
+		expect(cell('number', '0,500')).toEqual({ value: 0.5 });
 		expect(cell('number', 'abc')).toBeUndefined();
 		expect(cell('integer', '1.5')).toBeUndefined();
 		expect(cell('number', '')).toEqual({ value: undefined });

@@ -48,6 +48,8 @@ export interface AtomStrings {
 	 *  placeholder; and its checkbox, its authors named in the sentence. */
 	referenceDetail: string;
 	referenceInSentence: string;
+	/** The button under them, which opens the work cited. */
+	referenceEdit: string;
 	/** Shown under a reference input whose text is no one reference. */
 	referenceRefused: string;
 	/** Shown under a footnote note or an equation the panel cannot edit. */
@@ -62,6 +64,7 @@ export const DEFAULT_ATOM_STRINGS: AtomStrings = {
 	referenceText: 'Reference',
 	referenceDetail: 'Page, such as p. 7',
 	referenceInSentence: 'Authors in the sentence',
+	referenceEdit: 'Edit source',
 	referenceRefused: 'Not a reference. Example: [@smith, p. 7]',
 	atomHeld: "This formatting can't be edited here."
 };
@@ -156,6 +159,7 @@ class AtomView implements NodeView {
 	#node: PMNode;
 	/** Whether the panel has nothing to edit, so it does not open. */
 	#settled = false;
+	#edit: RefDrawing['edit'];
 	/** The press this view has answered, which the editor is not to answer too. */
 	#taken: Event | undefined;
 	readonly #type: AtomType;
@@ -231,6 +235,7 @@ class AtomView implements NodeView {
 				return this.#leave(side);
 			}
 			if (e.key !== 'Enter' && e.key !== 'Escape') return;
+			if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return;
 			e.preventDefault();
 			if (e.key === 'Enter' && e.shiftKey && this.#breakRow()) return;
 			// Nothing stands to go back to in one just made, so Escape keeps what was typed.
@@ -240,7 +245,14 @@ class AtomView implements NodeView {
 		});
 		this.#panel.append(this.#input, this.#held);
 		if (type === 'ref') {
-			this.#controls = new RefControls(() => this.#commit());
+			this.#controls = new RefControls(
+				() => this.#commit(),
+				(key) => {
+					// The caret first, which is where the focus goes back to.
+					if (this.#commit()) this.#leave(1);
+					this.#edit?.(key);
+				}
+			);
 			this.#panel.prepend(this.#controls.dom);
 		}
 		followTaps(this.dom, this.#panel);
@@ -264,20 +276,13 @@ class AtomView implements NodeView {
 		return text < 1.5 * parseFloat(lineHeight) ? side : 0;
 	}
 
-	/** The caret back in the text, on one `side` of the atom. A display equation that opens its
-	 *  paragraph has no line before it, so its near side is the end of the text above. */
+	/** The caret back in the text, on one `side` of the atom. */
 	#leave(side: number): void {
 		this.view.focus();
 		const pos = this.getPos();
 		if (pos === undefined) return;
 		const { tr } = this.view.state;
-		const $pos = tr.doc.resolve(pos);
-		const opens = side < 0 && isDisplay(this.#node) && !$pos.parentOffset;
-		const to = opens
-			? Selection.findFrom(tr.doc.resolve($pos.before()), -1, true)
-			: TextSelection.create(tr.doc, side > 0 ? pos + 1 : pos);
-		// With nothing above it, the equation stays selected.
-		if (!to) return;
+		const to = TextSelection.create(tr.doc, side > 0 ? pos + 1 : pos);
 		this.view.dispatch(tr.setSelection(to).scrollIntoView());
 	}
 
@@ -431,7 +436,7 @@ class AtomView implements NodeView {
 			this.#input.placeholder = strings.equationTex;
 			this.#input.setAttribute('aria-label', strings.equationTex);
 		} else if (this.#type === 'ref') {
-			const { drawn, tex, names } = Object.assign(
+			const { drawn, tex, names, edit } = Object.assign(
 				{},
 				...decorations.map((d) => d.spec)
 			) as RefDrawing;
@@ -445,6 +450,7 @@ class AtomView implements NodeView {
 			const props = attrs.props as RefProps;
 			const cites = names === 'work';
 			this.#controls!.sync(cites ? props : undefined, strings);
+			this.#edit = edit;
 			this.#settled = names === 'target' && !props.items[0]!.suffix && !props.form;
 			this.#input.hidden = cites || this.#settled;
 			this.#input.placeholder = strings.referenceText;
@@ -521,8 +527,8 @@ const isDisplay = (node: PMNode | null | undefined): boolean =>
 
 /**
  * An arrow key against a display equation, which stands on a line of its own with no text for the
- * browser to land in: the key selects it from either side, and one more back past an equation that
- * opens its paragraph goes to the text above, where a caret would stand on no line.
+ * browser to land in: the key selects it from either side, and one more goes past it, up from one
+ * that opens its paragraph to the text above, since the caret before it is on its own line.
  */
 function overDisplay(view: EditorView, event: KeyboardEvent): boolean {
 	if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return false;
@@ -538,6 +544,7 @@ function overDisplay(view: EditorView, event: KeyboardEvent): boolean {
 		if (!isDisplay(selection.node)) return false;
 		if (side > 0) return go(TextSelection.create(doc, selection.to));
 		if ($from.parentOffset > 0) return false;
+		if (event.key === 'ArrowLeft') return go(TextSelection.create(doc, selection.from));
 		const above = Selection.findFrom(doc.resolve($from.before()), -1, true);
 		// With nothing above it, the equation stays selected.
 		return !above || go(above);
@@ -583,7 +590,8 @@ function acrossLine(
 	return go(NodeSelection.create(view.state.doc, pos));
 }
 
-/** A press on an atom opens it; one beside a display equation, on its line, stands after it. */
+/** A press on an atom opens it; one beside a display equation, on its line, stands on
+ *  that side of it. */
 function pressAtom(
 	view: EditorView,
 	_pos: number,
@@ -597,7 +605,9 @@ function pressAtom(
 	if (beside && isDisplay(node)) {
 		view.focus();
 		const { tr } = view.state;
-		view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)));
+		const box = (view.nodeDOM(at) as HTMLElement).getBoundingClientRect();
+		const past = event.clientX < box.left + box.width / 2 ? 0 : 1;
+		view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + past)));
 	} else openAtom(view, at, true);
 	return true;
 }
@@ -622,10 +632,19 @@ export function atomPlugin(): Plugin {
 			handleClickOn: pressAtom,
 			// A second press soon after the first reads as a double click.
 			handleDoubleClickOn: pressAtom,
-			/** An equation in a range of text, marked whole where the browser would paint its glyphs. */
+			/** An equation in a range of text, marked whole where the browser would paint its glyphs,
+			 *  and a display one the caret stands before, which shares its line with the caret. */
 			decorations({ doc, selection }) {
-				if (selection.empty || selection instanceof NodeSelection) return null;
+				if (selection instanceof NodeSelection) return null;
 				const found: Decoration[] = [];
+				if (selection.empty) {
+					const { $from, from } = selection;
+					const led = $from.parentOffset === 0 && isDisplay($from.nodeAfter);
+					if (!led) return null;
+					return DecorationSet.create(doc, [
+						Decoration.node(from, from + 1, { class: 'qm-atom-led' })
+					]);
+				}
 				doc.nodesBetween(selection.from, selection.to, (node, pos) => {
 					if (isAtom(node) && node.attrs.islandType === 'math')
 						found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'qm-atom-ranged' }));

@@ -3,7 +3,8 @@
 //
 // A command is one lowercase kebab-case token, the same in every locale; the menu draws each row by
 // its name, which is wording (§`SlashStrings`), and the query matches either. The hint is the door's
-// one mark on screen: on the empty line a focused caret holds, it names the key (§`slashHint`).
+// one mark on screen and a door itself: on the empty line a focused caret holds, it names the key and
+// opens the menu when pressed (§`slashHint`).
 //
 // A block command is also a markdown shorthand, sharing one implementation (`blocks.ts`). The rest
 // insert a thing with controls of its own, which the pick opens (§`Then`).
@@ -30,11 +31,14 @@ import {
 import { choosesPictures, choosePicture } from './images.js';
 import { openAtom } from './inline-atoms.js';
 import { ISLAND_SLOT, mintIslandId } from './islands.js';
+import { takesLink } from './link-paste.js';
+import { refHost } from './refs.js';
 import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
 import {
 	ending,
 	highlight,
+	pressTrigger,
 	triggerPlugin,
 	type MenuState,
 	type Trigger,
@@ -50,9 +54,13 @@ export type SlashState = MenuState<string>;
  */
 export interface SlashStrings {
 	slashLabel: string;
-	/** Drawn on the empty line a focused caret holds, naming the key that opens the menu. */
+	/** Drawn on the empty line a focused caret holds, naming the key that opens the menu, and pressed
+	 *  to open it. Blank draws none on any screen. */
 	slashHint: string;
-	/** A command's row name, by its token: `numbered-list` → `Numbered list`. */
+	/** The same on a touch screen, where it is pressed and the key is a keyboard page away. */
+	slashHintTouch: string;
+	/** A command's row name, by its token: `numbered-list` → `Numbered list`. The format bar's style
+	 *  menu names its levels by it too, `heading` and a `subheading` the menu has no row for. */
 	slashName: (command: string) => string;
 	/** What the menu announces as its highlight moves, the caret never leaving the text:
 	 *  the row's name and its 1-based place, `Table, 6 of 6`. */
@@ -69,15 +77,17 @@ const SLASH_NAMES: Record<string, string> = {
 	code: 'Code block',
 	table: 'Table',
 	image: 'Image',
+	link: 'Link',
 	equation: 'Equation',
-	'inline-equation': 'Inline equation',
-	footnote: 'Footnote'
+	footnote: 'Footnote',
+	reference: 'Reference'
 };
 
 /** The package's English, beside the surface that draws it; the visual `strings` set extends it. */
 export const DEFAULT_SLASH_STRINGS: SlashStrings = {
 	slashLabel: 'Insert',
 	slashHint: 'Type / to insert',
+	slashHintTouch: '+ Insert',
 	slashName: (command) =>
 		SLASH_NAMES[command] ?? command.charAt(0).toUpperCase() + command.slice(1).replace(/-/g, ' '),
 	slashPosition: (name, index, count) => `${name}, ${index} of ${count}`
@@ -98,8 +108,8 @@ export function slashItems(state: EditorState): string[] {
 /** What else a writer types for a command, beside its token and its name. */
 const ALSO: Record<string, readonly string[]> = {
 	image: ['figure', 'picture'],
-	equation: ['math'],
-	'inline-equation': ['math']
+	equation: ['math', 'inline'],
+	reference: ['citation', 'cite', 'source', 'bibliography']
 };
 
 /**
@@ -149,31 +159,65 @@ const slash: Trigger<string> = {
 	pick: (view, _run, item) => runSlashItem(view, item)
 };
 
-/** The slash menu, and the empty line's hint of it. */
+/** The slash menu, and the empty line's hint of it. `onLink` asks for a link's address at the
+ *  caret, and without it the menu has no Link. */
 export function slashPlugin(
 	onState: (state: SlashState | undefined) => void,
-	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS
+	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS,
+	onLink?: (view: EditorView) => void
 ): Plugin {
-	const plugin = triggerPlugin(slash, onState, (state) => slashHint(state, strings().slashHint));
+	const plugin = triggerPlugin(slash, onState, (state) => slashHint(state, strings()));
 	plugin.spec.nameOf = (command: string) => strings().slashName(command);
+	plugin.spec.onLink = onLink;
 	return plugin;
 }
 
 /**
  * The hint on the empty line the caret holds, wherever a `/` there would open a menu with something
- * in it: a node decoration whose attribute `prose.css` draws, so the text stays out of the
- * document. It shows only while the leaf has focus, and yields to the empty leaf's ghost where both
- * stand (`field.ts` §`ghostPlugin`).
+ * in it: a button in a widget after the line, laid over it by `prose.css`. After and not in it, so
+ * the caret's own line holds nothing the browser can put the caret against. It shows only while the
+ * leaf has focus, and yields to the empty leaf's ghost where both stand (`field.ts` §`ghostPlugin`).
  */
-function slashHint(state: EditorState, text: string): DecorationSet | null {
+function slashHint(state: EditorState, strings: SlashStrings): DecorationSet | null {
 	const { $from, empty } = state.selection;
 	const line = $from.parent;
-	if (!text || !empty || !line.isTextblock || line.content.size || line.type.spec.code) return null;
+	const { slashHint: typed, slashHintTouch: touched } = strings;
+	if (!typed || !empty || !line.isTextblock || line.content.size || line.type.spec.code)
+		return null;
 	if (inCaption($from)) return null;
 	if (!slashItems(state).length) return null;
-	const at = $from.before();
+	const level = line.type.name === 'heading' ? (line.attrs.level as number) : 0;
+	const toDOM = (view: EditorView): HTMLElement => {
+		const row = document.createElement('div');
+		row.className = 'qm-slash-line';
+		if (level) row.dataset.level = String(level);
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.tabIndex = -1;
+		button.className = 'qm-slash-hint';
+		for (const [name, words] of [
+			['qm-slash-hint-key', typed],
+			['qm-slash-hint-touch', touched]
+		]) {
+			const span = document.createElement('span');
+			span.className = name!;
+			span.textContent = words!;
+			button.append(span);
+		}
+		// The caret stays where it is, and with it the line this stands on.
+		button.addEventListener('mousedown', (e) => e.preventDefault());
+		button.addEventListener('click', () => pressTrigger(slash, view));
+		row.append(button);
+		return row;
+	};
+	const at = $from.after();
 	return DecorationSet.create(state.doc, [
-		Decoration.node(at, at + line.nodeSize, { class: 'qm-slash-hint', 'data-slash-hint': text })
+		Decoration.widget(at, toDOM, {
+			side: -1,
+			key: `slash-hint:${at}:${level}:${typed}:${touched}`,
+			ignoreSelection: true,
+			stopEvent: () => true
+		})
 	]);
 }
 
@@ -183,8 +227,8 @@ export function focusSlashItem(view: EditorView, name: string): void {
 }
 
 /** What a pick does once its edit has landed: a table's first cell takes the caret, an equation's
- *  or a footnote's panel the focus, or the file picker opens. */
-type Then = { cell: number } | { atom: number } | { picture: true };
+ *  or a footnote's panel the focus, the file picker opens, or the chrome asks for an address. */
+type Then = { cell: number } | { atom: number } | { picture: true } | { link: true };
 
 const thenKey = new PluginKey('quill-slash-then');
 const then = (tr: Transaction, next: Then): Transaction => tr.setMeta(thenKey, next);
@@ -207,6 +251,7 @@ export function runSlashItem(view: EditorView, name: string): void {
 	if ('cell' in next) focusFreshTable(view, next.cell);
 	else if ('atom' in next) openAtom(view, next.atom);
 	else if ('picture' in next) choosePicture(view);
+	else linkAsker(view.state)?.(view);
 }
 
 /**
@@ -237,25 +282,8 @@ const insertTable: Command = (state, dispatch) => {
 	return true;
 };
 
-/** A display equation with no TeX yet, in a paragraph of its own. */
+/** An equation with no TeX yet, at the caret. Where it stands says how it is set (`equations.ts`). */
 export const insertEquation: Command = (state, dispatch) => {
-	const { $from } = state.selection;
-	const { island_inline, paragraph, island_block } = state.schema.nodes;
-	if (!island_block || !$from.parent.isTextblock || inCaption($from)) return false;
-	const tr = state.tr;
-	const equation = island_inline!.create({
-		id: mintIslandId(state.doc),
-		islandType: 'math',
-		props: { tex: '', display: true }
-	});
-	const at = placeBlock(tr, $from, paragraph!.create(null, equation), false) + 1;
-	tr.setSelection(TextSelection.create(tr.doc, at + 1));
-	dispatch?.(then(tr, { atom: at }));
-	return true;
-};
-
-/** An equation with no TeX yet, in the line at the caret. */
-const insertInlineEquation: Command = (state, dispatch) => {
 	const { $from, empty } = state.selection;
 	if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
 	const equation = state.schema.nodes.island_inline!.create({
@@ -299,14 +327,34 @@ const insertImage: Command = (state, dispatch) => {
 	return true;
 };
 
+const linkAsker = (state: EditorState): ((view: EditorView) => void) | undefined =>
+	slash.key.get(state)?.spec.onLink;
+
+/** A link at the caret. The address is asked for first, so this edits nothing. */
+const addLink: Command = (state, dispatch) => {
+	if (!linkAsker(state) || !takesLink(state)) return false;
+	dispatch?.(then(state.tr, { link: true }));
+	return true;
+};
+
+/** The `@` menu, where a document has works to cite: an `@` typed for the writer, which opens it as
+ *  one they typed does. */
+const refer: Command = (state, dispatch) => {
+	const { $from, empty } = state.selection;
+	if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
+	if (!refHost(state)?.scope().bibliography) return false;
+	dispatch?.(state.tr.insertText('@'));
+	return true;
+};
+
 /**
  * What each command does, keyed by the name the chrome draws and a pick sends back. This table is
  * the vocabulary (§`slashItems`), in menu order, under the words a writer has (`list`,
- * `numbered-list`). `heading` is level 1 and `subheading` level 2, as `# ` and `## ` type them.
+ * `numbered-list`). `heading` is level 1, as `# ` types it; the levels under it are typed or
+ * picked in the format bar.
  */
 export const SLASH_COMMANDS: Record<string, Command> = {
 	heading: toHeading(1),
-	subheading: toHeading(2),
 	list: pickList(false),
 	'numbered-list': pickList(true),
 	// A memo letters a bullet under an item as a subparagraph, the word its writer has.
@@ -317,7 +365,8 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	// (`inputrules.ts`); this is the one that starts empty.
 	table: insertTable,
 	image: insertImage,
+	link: addLink,
 	equation: insertEquation,
-	'inline-equation': insertInlineEquation,
-	footnote: insertFootnote
+	footnote: insertFootnote,
+	reference: refer
 };

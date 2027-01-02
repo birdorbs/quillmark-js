@@ -31,7 +31,7 @@
   rather than the link's (`examples.ts`).
 -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { flushSync, onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type {
 		CoreSurface,
@@ -72,7 +72,7 @@
 	} from './quiver';
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
-	import { diagnosticsOf, messageOf, placeOf } from './notes';
+	import { diagnosticsOf, messageOf, placeOf, unloaded } from './notes';
 	import { paperOf, wayToPaper } from './print';
 	import { save, stemOf } from './save';
 	import Drawer from './Drawer.svelte';
@@ -88,23 +88,29 @@
 	/** The wasm compiled into this bundle, one of the four the build stamps. */
 	const WASM = __CARRIED__['@quillmark/wasm'];
 
+	/** The page's own refusal of a document whose template it does not serve. */
+	const UNSERVED = 'app::template_unserved';
+
 	type Phase =
 		| { kind: 'booting' }
 		| { kind: 'opening'; ref: string }
 		| { kind: 'ready' }
-		| { kind: 'failed'; message: string };
+		/** `own`: the message is the page's, and not the engine's. */
+		| { kind: 'failed'; message: string; own?: boolean };
 
 	/** The document on screen, and the workspace over it. */
 	interface Mounted extends Opened {
 		ws: Workspace<PreviewSession>;
 	}
 
-	/** A failure as the strip says it: the place in the quill's source, or the field to fix. */
+	/** A failure as the strip says it: the place in the quill's source, or that it is a field's. */
 	interface Halt {
 		said: string;
 		message?: string;
 		at?: string;
-		field?: DocPath;
+		field?: boolean;
+		/** The preview did not load, and a press asks for it again. */
+		again?: boolean;
 	}
 
 	/** A file the engine wrote, and the size of its first page. */
@@ -130,6 +136,10 @@
 	const stores = keepsDocuments();
 	/** Where the page keeps no documents, each form's edited one as stored, for the tab alone. */
 	const aside = new Map<string, string>();
+	/** Where the page keeps no documents, the forms edited here since their last download. */
+	let loose = $state.raw<readonly string[]>([]);
+	/** The edits made so far, so a download knows of one made while it was written. */
+	let edits = 0;
 	/** Where the pictures a reader adds live: kept as the document is. */
 	const images = stores ? keptImages() : tabImages();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
@@ -163,6 +173,10 @@
 	/** What the last emit refused. Its own slot: a session that paints can still fail to
 	 *  write a file. */
 	let unemitted = $state.raw<Diagnostic[]>([]);
+	/** The field to fix the last press landed on, which the strip's next press goes past. */
+	let fixing: DocPath | undefined;
+	/** The verb a field to fix refused, which the strip answers until the next edit. */
+	let refusedVerb = $state.raw<typeof emitting | undefined>();
 	/** The verb that `unemitted` refused. */
 	let emitting = $state.raw<'Download' | 'Print'>('Download');
 
@@ -191,27 +205,35 @@
 	 * What the strip above the pages stands for. Six failures reach it and one is shown, in
 	 * this order: a render build that trapped, a field that needs fixing, a compile or open the
 	 * engine refused, what a surface reported, an emit that would not write the file. `at` is
-	 * the failure's place, which the author's page alone shows.
+	 * the failure's place, which the author's page alone shows, as it does the engine's words.
 	 */
 	const halt = $derived.by((): Halt | undefined => {
 		if (!open) return undefined;
 		if (live?.status === 'trapped')
 			return { said: 'The preview stopped', message: 'Reload the page to start it again.' };
-		if (toFix.length)
+		if (toFix.length) {
+			const one = toFix.length === 1;
+			const fields = one ? '1 field' : `${toFix.length} fields`;
 			return {
-				said: toFix.length === 1 ? '1 field needs fixing' : `${toFix.length} fields need fixing`,
-				field: toFix[0]
+				said: refusedVerb
+					? `Fix ${fields} to ${refusedVerb.toLowerCase()}`
+					: `${fields} ${one ? 'needs' : 'need'} fixing`,
+				field: true
 			};
+		}
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
-			return {
-				said:
-					surfaced.code === 'paint-failed' ? 'Couldn’t draw the page' : 'The last edit was lost',
-				message: surfaced.message
-			};
+			return surfaced.code === 'paint-failed'
+				? { said: 'Couldn’t draw the page', message: author ? surfaced.message : undefined }
+				: {
+						said: 'Your last change wasn’t saved. Type it again.',
+						message: author ? surfaced.message : undefined
+					};
 		const set = refused.length ? refused : unemitted;
 		if (!set.length) return undefined;
 		const note = set.find((d) => d.location) ?? set[0]!;
+		const absent = live?.session ? undefined : unloaded(note);
+		if (absent) return { said: absent, message: author ? note.message : undefined, again: true };
 		return {
 			said: !refused.length
 				? `Couldn’t ${emitting === 'Print' ? 'print' : 'download'}`
@@ -219,18 +241,48 @@
 					? 'Couldn’t update the preview'
 					: 'Couldn’t open the preview',
 			at: author && note.location ? placeOf(note.location) : undefined,
-			message: note.message
+			message: author || note.code === UNSERVED ? note.message : undefined
 		};
 	});
 
-	/** Go to the first field to fix, in place of a file that would carry the value
-	 *  before the one on the form. Answers whether there was one. */
-	function mending(): boolean {
-		const field = toFix[0];
-		if (!field) return false;
+	/** Why nothing is open, in the reader's words; the author's page says the engine's too. */
+	const unopenedFor = $derived.by((): string | undefined => {
+		if (open || phase.kind !== 'failed' || phase.own) return undefined;
+		return (thrown[0] && unloaded(thrown[0])) ?? (author ? undefined : 'The page didn’t load.');
+	});
+
+	/** What the reader is not shown, for whoever they ask. */
+	$effect(() => {
+		if (author || phase.kind !== 'failed' || phase.own) return;
+		console.error(phase.message);
+	});
+
+	function fix(field: DocPath | undefined): void {
+		if (!field) return;
 		shown = 1;
+		fixing = field;
 		void editorRef?.focusField(field);
+	}
+
+	/** The strip's press: the next field to fix after the one the last press landed on, the
+	 *  first again past the end. */
+	function fixNext(): void {
+		fix(toFix[(toFix.findIndex((field) => field === fixing) + 1) % toFix.length]);
+	}
+
+	/** Go to the first field to fix, in place of a file from `verb` that would carry the value
+	 *  before the one on the form. Answers whether there was one. */
+	function mending(verb: typeof emitting): boolean {
+		if (!toFix.length) return false;
+		refusedVerb = verb;
+		fix(toFix[0]);
 		return true;
+	}
+
+	/** Commit what is still being typed, then `mending`: a refused entry is marked by the commit. */
+	function unfit(verb: typeof emitting): boolean {
+		flushSync(commitFocused);
+		return mending(verb);
 	}
 
 	/** Whether the form has nothing to draw: a document card with no field and no body, no card
@@ -376,6 +428,34 @@
 		}
 	}
 
+	/** Open the page: the engine, the quills, then the document the reader had or a new one. */
+	async function boot(): Promise<void> {
+		phase = { kind: 'booting' };
+		try {
+			// `init` instantiates the core and latches the surface the editor's codec
+			// reads synchronously. The quiver needs no core to open, and awaits the
+			// same memoized gate to materialize a quill.
+			[core, quiver] = await Promise.all([init(), openQuiver()]);
+			catalog = catalogOf(quiver);
+			const at = firstOpen(quiver, catalog);
+			if (gone) return;
+			if (!at) {
+				phase = { kind: 'failed', message: 'No templates here yet.', own: true };
+				return;
+			}
+			if (await bootKept()) return;
+			await pick(at.name, at.version);
+		} catch (err) {
+			if (gone) return;
+			thrown = diagnosticsOf(err);
+			phase = { kind: 'failed', message: messageOf(err) };
+		} finally {
+			if (!open) again = boot;
+		}
+	}
+	/** The page is being taken down. */
+	let gone = false;
+
 	/**
 	 * Replace what is mounted with `ref`, over `carry` when the document should cross. The
 	 * surfaces go before the old workspace frees its session, and the old document after.
@@ -401,24 +481,13 @@
 			held = undefined;
 			thrown = [];
 			carried = next.carry.stranded;
-			const ws = createWorkspace<PreviewSession>({
-				engine: renderer(),
-				quill: next.quill,
-				doc: next.doc,
-				editor: () => editorRef,
-				preview: () => previewRef,
-				diagnostics: () => [...carried, ...unemitted],
-				attachments: images,
-				onState: (state) => {
-					if (open?.ws === ws) track(state, open, mine);
-				}
-			});
-			open = { ...next, ws };
-			live = ws.state;
+			stand(next, mine);
 			phase = { kind: 'ready' };
 			// A repack carries only what the reader edited.
 			edited = repacked && carry !== undefined;
 			marked = [];
+			fixing = undefined;
+			refusedVerb = undefined;
 		} catch (err) {
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
@@ -426,8 +495,43 @@
 			thrown = diagnosticsOf(err);
 			carried = [];
 			phase = { kind: 'failed', message: messageOf(err) };
+			again = () => mount(ref, carry);
 		}
 		if (pressed) await refocus();
+	}
+
+	/** Put `next` on screen, with a workspace over it. */
+	function stand(next: Opened, mine: number): void {
+		const ws = createWorkspace<PreviewSession>({
+			engine: renderer(),
+			quill: next.quill,
+			doc: next.doc,
+			editor: () => editorRef,
+			preview: () => previewRef,
+			diagnostics: () => [...carried, ...unemitted],
+			attachments: images,
+			onState: (state) => {
+				if (open?.ws === ws) track(state, open, mine);
+			}
+		});
+		open = { ...next, ws };
+		live = ws.state;
+	}
+
+	/** What opens the page again where nothing is open. */
+	let again: () => Promise<void> = boot;
+	/** Ask again for what did not load. A form that stands keeps its document, its caret and its
+	 *  history, and takes a new workspace. */
+	async function tryAgain(): Promise<void> {
+		if (!open) await again();
+		else {
+			engine = undefined;
+			phase = { kind: 'ready' };
+			const { ws, ...at } = open;
+			stand(at, turn);
+			void ws.dispose();
+		}
+		await refocus();
 	}
 
 	// ── The door ────────────────────────────────────────────────────────────────
@@ -504,30 +608,39 @@
 	const past = $derived(words || keeps);
 
 	/**
-	 * The document as the file a reader keeps, named by the reader's name for it, else by
-	 * its ref as the API names it, `invoice-0.1.0.pdf`.
-	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
-	 * refusal lands in `unemitted`, its own lane beside the compile's.
+	 * The document as the file a reader keeps, named by the reader's name for it, else by its
+	 * form's label, never its version, since whoever they send it to reads the name.
+	 * It renders once the last edit is compiled, and nothing where that marks a field. Where the
+	 * engine refuses the document, the file is the last good compile the preview still paints,
+	 * which the strip over the pages says. A refusal of the file lands in `unemitted`, its own
+	 * lane beside the compile's.
 	 */
 	async function emit(format: 'pdf' | 'docx', verb: typeof emitting): Promise<Emitted | undefined> {
 		const at = open;
-		const session = live?.session;
-		if (!at || !session) return undefined;
+		if (!at || !live?.session) return undefined;
 		const was = unemitted;
-		const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
+		const label = labelOf(quillOf(at.ref));
+		const stem = stemOf(kept?.name || sentName || '') || stemOf(label) || quillOf(at.ref);
 		let file: Emitted | undefined;
 		let failed: Diagnostic[] = [];
 		try {
-			const first = session.pageSize(0);
-			const [artifact] = (await session.render({ format })).artifacts;
-			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
-			const { bytes, mimeType: type } = artifact;
-			file = { bytes, name: `${stem}.${format}`, type, first };
+			await at.ws.flush();
+			await tick();
+			if (open !== at || mending(verb)) return undefined;
+			const { session, refused } = at.ws.state;
+			const artifact = refused.length
+				? (await session?.render({ format }))?.artifacts[0]
+				: await at.ws.render(format);
+			if (artifact && session) {
+				const { bytes, mimeType: type } = artifact;
+				file = { bytes, name: `${stem}.${format}`, type, first: session.pageSize(0) };
+			}
 		} catch (err) {
 			failed = diagnosticsOf(err);
 		}
 		// A pick while the Worker rendered freed the session, and its refusal is not the next one's.
 		if (open !== at) return file;
+		if (!file) shown = 2;
 		emitting = verb;
 		unemitted = failed;
 		// The editor's diagnostics carry the emit's, and are re-read at a compile.
@@ -536,16 +649,20 @@
 	}
 
 	async function download(format: 'pdf' | 'docx'): Promise<void> {
-		if (mending()) return;
+		if (unfit('Download')) return;
+		const form = picked?.name;
+		const was = edits;
 		const file = await emit(format, 'Download');
-		if (file) save(file.bytes, file.name, file.type);
+		if (!file) return;
+		save(file.bytes, file.name, file.type);
+		if (was === edits) loose = loose.filter((name) => name !== form);
 	}
 
 	/** Whether a print is on its way, so a second press opens no second dialog. */
 	let printing = false;
 
 	async function printPdf(ready?: Emitted): Promise<void> {
-		if (printing || (!ready && mending())) return;
+		if (printing || (!ready && unfit('Print'))) return;
 		printing = true;
 		const way = wayToPaper();
 		try {
@@ -567,8 +684,8 @@
 	async function pick(name: string, version: string): Promise<void> {
 		picked = { name, version };
 		held = undefined;
-		drawer.sayTabDocument(drawer.FRESH);
 		await mount(`${name}@${version}`);
+		if (open) drawer.sayTabDocument(drawer.FRESH);
 	}
 
 	/** `asked` as the quiver resolves it, or undefined where it does not. */
@@ -628,6 +745,7 @@
 		} catch (err) {
 			thrown = diagnosticsOf(err);
 			phase = { kind: 'failed', message: messageOf(err) };
+			again = reload;
 			return;
 		}
 		if (swapped && resolved(quiver, swapped.asked)) swapped = undefined;
@@ -641,7 +759,7 @@
 			const first = next.quills[0];
 			if (first) return pick(first.name, first.versions[0]);
 			thrown = [];
-			phase = { kind: 'failed', message: 'there are no quills to open' };
+			phase = { kind: 'failed', message: 'No templates here yet.', own: true };
 			return;
 		}
 		const [name, version] = at.split('@');
@@ -662,11 +780,11 @@
 		}
 	}
 
-	// An edited document is kept, so the browser asks before it unloads only where
-	// a save failed. Where the page keeps nothing, a reload is the way back to the example.
+	// An edited document is kept, so the browser asks before it unloads only where a save
+	// failed, and where the page keeps nothing, where an edit has not been downloaded.
 	function beforeUnload(event: BeforeUnloadEvent): void {
 		saveNow();
-		if (stores && ((edited && !kept) || refused.length)) event.preventDefault();
+		if (stores ? (edited && !kept) || refused.length : loose.length) event.preventDefault();
 	}
 
 	/** Write what the focused control holds until it is left, a number or an equation half typed. */
@@ -733,6 +851,7 @@
 	/** Why the picture the reader chose was not added, said until the next edit or open. */
 	let badImage = $state.raw<string | undefined>();
 
+	const quillOf = (ref: string): string => ref.split('@')[0]!;
 	const labelOf = (name: string): string => formLabel(catalog, name);
 	/** The forms New offers, each by its label with its description beside. */
 	const forms = $derived(
@@ -794,7 +913,13 @@
 		const at = landing(quiver!, parsed.quillRef);
 		if (at) return { parsed, at };
 		swapped = was;
-		thrown = [{ severity: 'error', message: `${parsed.quillRef.split('@')[0]} isn’t served here` }];
+		thrown = [
+			{
+				severity: 'error',
+				code: UNSERVED,
+				message: `The “${quillOf(parsed.quillRef)}” template isn’t available here.`
+			}
+		];
 		parsed.free();
 		return undefined;
 	}
@@ -1140,9 +1265,9 @@
 	function saveFile(): void {
 		const at = open;
 		if (!at || !picked) return;
-		flush();
+		saveNow();
 		const name = kept ? nameOf(kept) : (sentName ?? labelOf(picked.name));
-		save(at.doc.toStored(), fileNameOf(name, at.ref.replace('@', '-')), FILE_TYPE);
+		save(at.doc.toStored(), fileNameOf(name, quillOf(at.ref)), FILE_TYPE);
 	}
 
 	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
@@ -1294,11 +1419,18 @@
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
+		refusedVerb = undefined;
 	}
 
-	/** Save the reader's write; the document's first one keeps it. */
+	/** Save the reader's write; the document's first one keeps it. A page that keeps nothing
+	 *  notes it as not downloaded. */
 	function saveEdit(): void {
-		if (!stores || readOnly) return;
+		if (!stores) {
+			edits++;
+			if (picked && !loose.includes(picked.name)) loose = [...loose, picked.name];
+			return;
+		}
+		if (readOnly) return;
 		if (kept || making) saveSoon();
 		else void keep();
 	}
@@ -1324,27 +1456,7 @@
 	}
 
 	onMount(() => {
-		let cancelled = false;
-		(async () => {
-			try {
-				// `init` instantiates the core and latches the surface the editor's codec
-				// reads synchronously. The quiver needs no core to open, and awaits the
-				// same memoized gate to materialize a quill.
-				[core, quiver] = await Promise.all([init(), openQuiver()]);
-				const next = catalogOf(quiver);
-				catalog = next;
-				const at = firstOpen(quiver, next);
-				if (!at) throw new Error('there are no quills to open');
-				if (cancelled) return;
-				if (await bootKept()) return;
-				await pick(at.name, at.version);
-			} catch (err) {
-				if (!cancelled) {
-					thrown = diagnosticsOf(err);
-					phase = { kind: 'failed', message: messageOf(err) };
-				}
-			}
-		})();
+		void boot();
 
 		// The repack signal: the dev server's socket where there is one, the loop's stream
 		// otherwise. A deployed page has neither, and nothing to repack.
@@ -1353,7 +1465,7 @@
 		const unfollow = hot ? undefined : followRepacks(() => void reload());
 
 		return () => {
-			cancelled = true;
+			gone = true;
 			hot?.off(REPACKED, reload);
 			unfollow?.();
 			const at = open;
@@ -1375,7 +1487,7 @@
 <svelte:document onvisibilitychange={hidden} />
 
 {#snippet unopened(why: 'expired' | 'unopened')}
-	<span class="qm-status" data-testid="bad-link"
+	<span class="qm-status qm-status-error" data-testid="bad-link"
 		>{why === 'expired'
 			? 'That link has expired. Ask for a new one.'
 			: 'That link didn’t open.'}</span
@@ -1450,15 +1562,10 @@
 				<span class="qm-status" data-testid="phase">Opening…</span>
 			{:else if phase.kind === 'opening'}
 				<span class="qm-status" data-testid="phase">Opening{author ? ` ${phase.ref}` : ''}…</span>
-			{:else if phase.kind === 'failed' && !toFix.length}
-				<!-- The head says the state; what went wrong is a sentence, and it belongs
-				     where the panes were rather than on one line of chrome. -->
-				<span class="qm-status qm-status-error" data-testid="phase">Open failed</span>
-				{#if held}
-					<!-- The document is not gone with the quill that would not open: it waits
-					     as text for the repack that fixes it. -->
-					<span class="qm-status" data-testid="held">Document held</span>
-				{/if}
+			{:else if phase.kind === 'failed' && held}
+				<!-- The document is not gone with the quill that would not open: it waits as text
+				     for the repack that fixes it. -->
+				<span class="qm-status" data-testid="held">Document held</span>
 			{:else if readOnly}
 				{#if badLink}{@render unopened(badLink)}{/if}
 				<span class="qm-status">Open in another tab</span>
@@ -1473,9 +1580,9 @@
 						: 'Open it and download an editable copy to keep it.'}</span
 				>
 			{:else if badImage}
-				<span class="qm-status" data-testid="bad-image">{badImage}</span>
+				<span class="qm-status qm-status-error" data-testid="bad-image">{badImage}</span>
 			{:else if badFile}
-				<span class="qm-status" data-testid="bad-file">{badFile}</span>
+				<span class="qm-status qm-status-error" data-testid="bad-file">{badFile}</span>
 			{:else if asSent}
 				<span class="qm-status">Your edited copy</span>
 				<button class="qm-control chip" type="button" data-testid="as-sent" onclick={openAsSent}
@@ -1681,6 +1788,7 @@
 							type="button"
 							popovertarget="formats"
 							aria-label="More formats"
+							title="More formats"
 							data-testid="formats"
 							disabled={!live?.session && !(keeps && open)}
 						>
@@ -1826,7 +1934,7 @@
 							{#if halt}
 								<div class="qm-strip" data-testid="stalled">
 									{#if halt.field}
-										<button type="button" data-testid="fix" onclick={mending}>{halt.said}</button>
+										<button type="button" data-testid="fix" onclick={fixNext}>{halt.said}</button>
 									{:else}
 										<span>{halt.said}</span>
 									{/if}
@@ -1834,6 +1942,9 @@
 										<span class="qm-readout">{halt.at}</span>
 									{/if}
 									{#if halt.message}<span class="qm-status">{halt.message}</span>{/if}
+									{#if halt.again}
+										<button type="button" data-testid="again" onclick={tryAgain}>Try again</button>
+									{/if}
 								</div>
 							{/if}
 						</div>
@@ -1861,7 +1972,15 @@
 		     the panes had says why, the message where the paint would be and the line of
 		     source it failed at under it. -->
 		<main class="vacant">
-			{#if phase.kind === 'failed'}
+			<div role="status">
+				{#if unopenedFor}<p class="reason" data-testid="unloaded">{unopenedFor}</p>{/if}
+			</div>
+			{#if unopenedFor}
+				<button class="qm-control" type="button" data-testid="again" onclick={tryAgain}
+					>Try again</button
+				>
+			{/if}
+			{#if phase.kind === 'failed' && (author || phase.own)}
 				<p class={['reason', { lines: phase.message.includes('\n') }]} data-testid="reason">
 					{phase.message}
 				</p>
@@ -1906,7 +2025,7 @@
 	{/if}
 	{#if undone}
 		<div class="toast" data-testid="undo-toast">
-			<span>Deleted “{nameOf(undone)}”</span>
+			<span>“{nameOf(undone)}” deleted</span>
 			<button type="button" data-testid="undo" onclick={undo}>Undo</button>
 		</div>
 	{/if}
@@ -2108,21 +2227,34 @@
 		display: flex;
 		align-items: center;
 		gap: var(--qmh-space-3);
-		padding: var(--qmh-space-2) var(--qmh-space-3);
-		border-radius: var(--qmh-radius);
-		background: var(--qmh-ink);
-		color: var(--qmh-surface);
+		padding: var(--qmh-space-2) var(--qmh-space-4);
+		border: var(--qmh-border-width) solid var(--qmh-raised-border);
+		border-radius: 999px;
+		background: var(--qmh-raised);
+		color: var(--qmh-ink);
+		font-size: var(--qmh-text-label);
 		box-shadow: var(--qmh-float);
 	}
 
+	.toast:has(button) {
+		padding-block: var(--qmh-space);
+		padding-inline-end: var(--qmh-space);
+	}
+
 	.toast button {
-		padding: var(--qmh-space-half) var(--qmh-space);
+		min-block-size: var(--qmh-row);
+		padding: 0 var(--qmh-space-2);
 		border: 0;
+		border-radius: 999px;
 		background: none;
 		color: inherit;
 		font: inherit;
-		font-weight: var(--qmh-weight-strong);
+		font-weight: var(--qmh-weight-mid);
 		cursor: pointer;
+	}
+
+	.toast button:hover {
+		background: var(--qmh-raised-hover);
 	}
 
 	/* Beside the tools, in the meta ink: a fact about the build, read once and not
@@ -2154,25 +2286,6 @@
 			white-space: nowrap;
 		}
 
-		/* A table of the card's own runs over the editor's gutter to the screen's edges, for its
-		   columns; one inside a section or another field stands in that field's column. */
-		.pane
-			:global(
-				.qm-section
-					> .qm-fields
-					> .qm-field
-					> *
-					> *
-					> .qm-array
-					> .qm-array-tile:has(> .qm-array-table:not(.empty))
-			) {
-			margin-inline: calc(-1 * var(--qmh-space-4));
-			box-shadow:
-				inset 0 var(--qmh-border-width) 0 var(--qmh-border),
-				inset 0 calc(-1 * var(--qmh-border-width)) 0 var(--qmh-border);
-			border-radius: 0;
-		}
-
 		.head:has(.docs) {
 			grid-template-columns: auto minmax(0, 1fr) auto auto;
 		}
@@ -2199,8 +2312,8 @@
 			margin-block-start: var(--qmh-space);
 			inline-size: var(--qmh-tap);
 			block-size: var(--qmh-tap);
-			border: var(--qmh-border-width) solid var(--qmh-border);
-			background: var(--qmh-surface);
+			border: var(--qmh-border-width) solid var(--qmh-raised-border);
+			background: var(--qmh-raised);
 			box-shadow: var(--qmh-float);
 		}
 
@@ -2403,7 +2516,7 @@
 		position: absolute;
 		inset: 0;
 		z-index: 1;
-		outline: var(--qmh-ring-width) solid var(--qmh-ink);
+		outline: var(--qmh-ring);
 		outline-offset: calc(-1 * var(--qmh-ring-width));
 		pointer-events: none;
 	}

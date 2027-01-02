@@ -278,6 +278,12 @@
 	background: var(--qmh-surface-hover);
 }
 
+/* One not ready yet dims as an icon does. */
+:is(.qm-menu, .qm-verbs) .qm-control:disabled:not(.qm-filled) {
+	color: var(--qmh-ink);
+	opacity: 0.3;
+}
+
 /* The one filled action, as a dialog's: the accent where the theme sets one, else the ink. Disabled, it is a plain control in the meta ink. */
 .qm-control.qm-filled {
 	background: var(--qmh-accent);
@@ -300,6 +306,12 @@
    caret's own rule between them. */
 .qm-pair {
 	display: flex;
+}
+
+/* Over its neighbour, which would cover the ring on the side they share. */
+.qm-pair > .qm-control:focus-visible {
+	position: relative;
+	z-index: 1;
 }
 
 .qm-pair > .qm-control:first-child {
@@ -325,16 +337,16 @@
 	block-size: var(--qmh-glyph);
 }
 
-/* What a caret opens: a `popover` the host places under it on open, its choices rows on a
-   floating plate. */
+/* What a button opens: a `popover` the host places under it on open, its choices rows on a
+   floating plate, drawn as an editor's own menu is. */
 .qm-dropdown {
 	position: fixed;
 	inset: auto;
 	margin: var(--qmh-space) 0 0;
 	padding: var(--qmh-space);
-	border: var(--qmh-border-width) solid var(--qmh-border);
+	border: var(--qmh-border-width) solid var(--qmh-raised-border);
 	border-radius: var(--qmh-radius);
-	background: var(--qmh-surface);
+	background: var(--qmh-raised);
 	box-shadow: var(--qmh-float);
 }
 
@@ -345,15 +357,20 @@
 
 :is(.qm-menu, .qm-verbs) .qm-dropdown .qm-control,
 .qm-dropdown .qm-control {
-	border-color: transparent;
+	min-block-size: var(--qmh-row);
+	padding: 0 var(--qmh-space-2);
+	border: 0;
+	border-radius: var(--qmh-radius-inner);
 	background: none;
 	color: var(--qmh-ink);
+	font-size: var(--qmh-text-row);
+	font-weight: inherit;
 	text-align: start;
 }
 
 :is(.qm-menu, .qm-verbs) .qm-dropdown .qm-control:hover,
 .qm-dropdown .qm-control:hover {
-	background: var(--qmh-surface-hover);
+	background: var(--qmh-raised-hover);
 }
 
 /* A link among the verbs: the label rung in the meta ink, inking on hover. */
@@ -389,7 +406,8 @@
 	color: var(--qmh-alert);
 }
 
-/* What is wrong, as the press that goes to it. */
+/* What is wrong, as the press that goes to it: underlined at rest, since a finger has no
+   hover to find it by, and the line inks under the pointer. */
 .qm-strip > button {
 	margin: 0;
 	padding: 0;
@@ -398,11 +416,27 @@
 	color: inherit;
 	font: inherit;
 	text-align: start;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+	text-underline-offset: 0.2em;
 	cursor: pointer;
 }
 
 .qm-strip > button:hover {
-	text-decoration: underline;
+	text-decoration-color: currentColor;
+}
+
+/* Under a finger the press is the strip's whole width at the touch floor, which is its depth. */
+@media (pointer: coarse) {
+	.qm-strip:has(> button) {
+		align-items: center;
+		padding-block: 0;
+	}
+
+	.qm-strip > button {
+		flex: 1 1 auto;
+		min-block-size: var(--qmh-tap);
+	}
 }
 
 /* The detail, on one line, since a compiler's message is a paragraph. */
@@ -463,33 +497,28 @@
 		gap: 0;
 		inline-size: min(var(--qmh-menu), 100vw - var(--qmh-space-4));
 		padding: var(--qmh-space);
-		border: var(--qmh-border-width) solid var(--qmh-border);
+		border: var(--qmh-border-width) solid var(--qmh-raised-border);
 		border-radius: var(--qmh-radius);
-		background: var(--qmh-surface);
+		background: var(--qmh-raised);
 		box-shadow: var(--qmh-float);
 	}
 
 	.qm-menu .qm-control,
+	.qm-menu .qm-dropdown .qm-control,
 	.qm-menu .qm-control.qm-lead {
 		min-block-size: var(--qmh-tap);
 		padding-inline: var(--qmh-space-3);
 		border-color: transparent;
+		border-radius: var(--qmh-radius-inner);
 		background: none;
 		color: var(--qmh-ink);
+		font-size: var(--qmh-text);
+		font-weight: inherit;
 		text-align: start;
 	}
 
 	.qm-menu .qm-control:hover:not(:disabled) {
-		background: var(--qmh-surface-hover);
-	}
-
-	.qm-menu .qm-control:disabled {
-		color: var(--qmh-ink-meta);
-	}
-
-	/* The one the page is for keeps a weight where it loses its outline. */
-	.qm-menu .qm-lead {
-		font-weight: var(--qmh-weight-strong);
+		background: var(--qmh-raised-hover);
 	}
 
 	/* A switch in a menu is a row with a tick, which the screen reader hears as pressed and
@@ -523,10 +552,12 @@
 	.qm-menu a {
 		gap: var(--qmh-space);
 		color: var(--qmh-ink);
+		font-size: var(--qmh-text);
+		font-weight: inherit;
 	}
 
 	.qm-menu a:hover {
-		background: var(--qmh-surface-hover);
+		background: var(--qmh-raised-hover);
 	}
 }
 

@@ -17,6 +17,7 @@ import type {
 import { proposalsBetween } from '$lib/visual';
 import type { ActiveProse } from '$lib/visual/leaves';
 import type { VisualEditorProps } from '$lib/visual/props';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { fieldTitle, groupLabel } from '$lib/visual/structure';
 import VisualEditor from '$lib/visual/VisualEditor.svelte';
 import VisualEditorInner from '$lib/visual/VisualEditorInner.svelte';
@@ -286,18 +287,62 @@ export function openList(scope: HTMLElement): HTMLElement {
 }
 
 /** Pick an option off an enum as a pointer does, the primitive committing on
- *  `pointerup`. `null` picks the reset row, the unset sentinel, found by class: it
- *  stands only under a stored value. A member is found by its value, which the row
+ *  `pointerup`. `null` presses the selected option, which unselects it. A member is found by its value, which the row
  *  carries as `data-value` where its label draws it humanized. */
 export function pick(scope: HTMLElement, text: string | null): void {
 	openList(scope);
 	const row = [...document.querySelectorAll<HTMLElement>('.qm-select-item')].find((el) =>
-		text === null ? el.classList.contains('qm-select-unset') : el.dataset.value === text
+		text === null ? 'selected' in el.dataset : el.dataset.value === text
 	);
-	if (!row) throw new Error(`no option ${text ?? 'unset'} in the open list`);
+	if (!row) throw new Error(`no option ${text ?? 'selected'} in the open list`);
 	row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
 	flushSync();
 }
+
+/** The handle the list or table under `scope` draws, if a row of it has one. */
+export const lineHandle = (scope: HTMLElement): HTMLButtonElement | null =>
+	scope.querySelector<HTMLButtonElement>('.qm-line-handle');
+
+/** Row `k`'s handle, which the pointer over the row brings up. */
+export function rowHandle(scope: HTMLElement, k: number): HTMLButtonElement {
+	const row = scope.querySelectorAll<HTMLElement>('.qm-array-row')[k];
+	row.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+	flushSync();
+	return lineHandle(scope)!;
+}
+
+/** What row `k`'s menu offers, opened. */
+export function rowMenu(scope: HTMLElement, k: number): HTMLElement[] {
+	rowHandle(scope, k).click();
+	flushSync();
+	return [...document.querySelectorAll<HTMLElement>('.qm-line-menu-item')];
+}
+
+/** Take `label` from row `k`'s menu. */
+export const pickRow = (scope: HTMLElement, k: number, label: string): void =>
+	rowMenu(scope, k)
+		.find((el) => el.textContent === label)!
+		.click();
+
+/** Delete row `k` from its menu. */
+export const removeRow = (scope: HTMLElement, k: number): void =>
+	pickRow(scope, k, DEFAULT_VISUAL_STRINGS.tableDeleteLine);
+
+/** What the menu of the card in `slot` offers, opened. */
+export function cardMenu(slot: HTMLElement): HTMLElement[] {
+	slot.querySelector<HTMLButtonElement>('.qm-card-menu-btn')!.click();
+	flushSync();
+	return [...document.querySelectorAll<HTMLElement>('.qm-card-menu [role="menuitem"]')];
+}
+/** Take `label` from the menu of the card in `slot`: by a key, or with `detail` 1 by a pointer. */
+export function pickCard(slot: HTMLElement, label: string, detail = 0): void {
+	cardMenu(slot)
+		.find((el) => el.textContent === label)!
+		.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+	flushSync();
+}
+export const deleteCard = (slot: HTMLElement): void =>
+	pickCard(slot, DEFAULT_VISUAL_STRINGS.cardDelete);
 
 /** The collapsed rows' summary buttons, in DOM order, scoped to the first repeater
  *  under `scope` (or `scope` itself) and to its own rows: a nested list's are under an

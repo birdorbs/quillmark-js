@@ -31,7 +31,6 @@
 	import { flushSync, onDestroy, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { keydownHandler } from 'prosemirror-keymap';
-	import { DropdownMenu } from 'bits-ui';
 	import { isQuillmarkError, DOCUMENT_CARD_ADDR } from '@quillmark/wasm';
 	import {
 		addrForFieldPath,
@@ -53,6 +52,7 @@
 	import { spacePx } from '../core/rungs.js';
 	import { tooltips } from '../core/tooltip.js';
 	import { byPointer, focusModality } from '../core/modality.js';
+	import { watchPresses } from '../core/press.js';
 	import {
 		BIBLIOGRAPHY,
 		hasBibliography,
@@ -96,6 +96,7 @@
 		membersOf,
 		onField,
 		reviewText,
+		shownAs,
 		valueIn,
 		valueInserting,
 		valueWith,
@@ -110,7 +111,6 @@
 	import { cardLayout, nextOpen, stepIn } from './review-order.js';
 	import type { CardId, CardOp, ChangeSource } from './signals.js';
 	import {
-		DOUBLE_TAP_MS,
 		justOffered,
 		REVIEW_KEYS,
 		valueEqual,
@@ -121,9 +121,15 @@
 	import type { CardKind, KindCut, SectionCut } from '../core/codec/index.js';
 	import {
 		IdSeq,
+		baseType,
 		controlKind,
 		isContainer,
+		matrixHeld,
+		matrixPrinted,
+		optionalCell,
+		own,
 		schemaAt,
+		VARIANT_DISCRIMINANT,
 		cardSections,
 		kindTitle,
 		documentValues,
@@ -137,10 +143,8 @@
 		bodyEnabled,
 		provenanceMap,
 		resolvedByCardIndex,
-		ghostDefault,
 		titleText,
 		bodyInvitation,
-		resolveBodyGhost,
 		NO_RESOLVED_ROWS,
 		type CardModel,
 		type ResolvedCardRows
@@ -150,12 +154,19 @@
 		resolveCardKey,
 		routeAndResolve,
 		mergeDiagnostics,
+		withoutErrorsAt,
 		unresolvedRefs,
 		type FieldKey
 	} from './diagnostics.js';
 	import { fieldDomIds, groupPanelId } from './domid.js';
-	import { createLeafRegistry, stepsTo, type ActiveProse, type FieldControl } from './leaves.js';
-	import { reorder, reorderArm, reorderTrips, scrollSettled, slot } from './motion.js';
+	import {
+		createLeafRegistry,
+		setMending,
+		stepsTo,
+		type ActiveProse,
+		type FieldControl
+	} from './leaves.js';
+	import { leadTrip, reorder, reorderArm, reorderTrips, scrollSettled, slot } from './motion.js';
 	import { tipsChannel } from './tips.js';
 	import { patchEditorExt } from './ext.js';
 	import { raiseGuidance } from './guidance.js';
@@ -164,11 +175,13 @@
 	import { setPaper } from './paper.js';
 	import { labelledIn, targetsAround, type Holding } from './targets.js';
 	import Card from './Card.svelte';
-	import Icon from './icons/Icon.svelte';
+	import CardRule from './CardRule.svelte';
 	import TipsCard from './TipsCard.svelte';
+	import { holdStill } from './hold.js';
 	import UndoToast from './UndoToast.svelte';
+	import ReviewBar from './ReviewBar.svelte';
 	import FormatPopover from './FormatPopover.svelte';
-	// The add trigger and the kind menu draw shared recipes; a component carrying a
+	// The adds draw a shared recipe; a component carrying a
 	// shared class without also pulling its rule ships unstyled (controls.css).
 	import './controls.css';
 
@@ -196,6 +209,8 @@
 		onReviewFocus,
 		onReviewDrawn,
 		reviewInset = 0,
+		reviewBar,
+		reviewNote,
 		class: className,
 		style
 	}: VisualEditorProps = $props();
@@ -323,7 +338,7 @@
 
 	// The document's history (`history.ts`). Every edit is recorded where it is made, and a step taken
 	// runs on the document through `written`.
-	const notice = createRemovalNotice(() => !onHistory, undo);
+	const notice = createRemovalNotice(() => !!onHistory, undo);
 	setRemovalNotice(notice);
 	const written: Held = {
 		doc: untrack(() => doc),
@@ -432,7 +447,7 @@
 	}
 
 	/** The controls of a row a removal lands on, where it lands in no cell. */
-	const ROW_CONTROLS = ['.qm-remove', '.qm-element-summary'];
+	const ROW_CONTROLS = ['.qm-array-row', '.qm-element-summary'];
 	/** Hold where a removal put the focus as where a redo of it ends. */
 	function onLanded(at: Element): void {
 		if (!spot) return;
@@ -579,8 +594,8 @@
 	const claim = (): void => {
 		lastEditor = history;
 	};
-	/** The field whose last entry its writer refused, which the document never held: the first
-	 *  undo takes the entry back. */
+	/** The text box whose last entry its writer refused, else the field of it, which the document
+	 *  never held: the first undo takes the entry back. */
 	let refused: HTMLElement | undefined;
 	/** The text box typed in since its field last landed, and what it held then: what is in it and
 	 *  not yet committed is the browser's to take back. */
@@ -654,10 +669,17 @@
 
 	function travel(redo: boolean, keyed: boolean): void {
 		if (!span.alive) return;
-		if (!redo && refused) {
+		const active = document.activeElement;
+		if (!redo && refused && (refused.contains(active) || !drafting(active))) {
 			const at = refused;
 			refused = undefined;
-			const entry = at.isConnected && at.querySelector<HTMLElement>('input');
+			const entry =
+				at.isConnected &&
+				(at instanceof HTMLInputElement
+					? at
+					: active instanceof HTMLInputElement && at.contains(active)
+						? active
+						: at.querySelector<HTMLElement>('input'));
 			if (entry) {
 				if (!askDraft(entry, true))
 					entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -666,7 +688,6 @@
 				return;
 			}
 		}
-		const active = document.activeElement;
 		if (!redo && rootEl?.contains(active)) {
 			if (drafting(active)) {
 				dropped = { el: box!.el, text: box!.el.value, latest: true };
@@ -739,7 +760,9 @@
 			return;
 		}
 		const changes = taken.changes.filter(
-			({ card }) => card === 'document' || cardIndexOf(card) >= 0
+			({ card, name }) =>
+				(card === 'document' || cardIndexOf(card) >= 0) &&
+				!(card === 'document' && name === BIBLIOGRAPHY && bibliographyControl()?.quiet)
 		);
 		const at = changes.find((c) => c.card === where?.card && c.name === where.name) ?? changes[0];
 		if (!at) {
@@ -950,6 +973,29 @@
 			const card =
 				key.card === undefined ? model.document : model.cards[cardIndexOf(key.card as CardId)];
 			return card?.values[key.field];
+		},
+		shown(path, steps, value, unset) {
+			const addr = nearestAddrForFieldPath(path);
+			const field = addr && declaredField(addr);
+			if (!field) return undefined;
+			const head = steps.slice(0, -1);
+			const over = schemaAt(field, head);
+			const holder = valueIn(value, head);
+			const last = steps.at(-1);
+			if (over && typeof last === 'string' && controlKind(over) === 'matrix')
+				return matrixHeld(own(matrixPrinted(holder, over), last));
+			const picks = last === VARIANT_DISCRIMINANT;
+			const at = picks ? over : schemaAt(field, steps);
+			const held =
+				(picks && typeof holder === 'string' ? holder : valueIn(value, steps)) ??
+				unset ??
+				at?.default ??
+				(at && baseType(at) === 'boolean' && !optionalCell(at) ? false : undefined);
+			return shownAs(at, held, {
+				on: merged.reviewOn,
+				off: merged.reviewOff,
+				today: merged.dateToday
+			});
 		},
 		leafFor: proseKeyFor,
 		layout: () => [cardLayout(model.document), ...model.cards.map(cardLayout)],
@@ -1230,6 +1276,11 @@
 	const reviewKeys = keydownHandler({
 		[REVIEW_KEYS.accept]: () => answerKey('accept'),
 		[REVIEW_KEYS.dismiss]: () => answerKey('dismiss'),
+		[REVIEW_KEYS.acceptAll]: () => {
+			if (repeat || !barHost) return false;
+			answered = reviewing.answer('all', 'accept').length > 0;
+			return answered;
+		},
 		[REVIEW_KEYS.next]: () => {
 			void step(1, inside);
 			return true;
@@ -1250,10 +1301,10 @@
 	let named: ReviewKeyName | undefined;
 	const reviewKeyName = keydownHandler(
 		Object.fromEntries(
-			(['accept', 'dismiss', 'next', 'previous'] as const).map((key) => [
+			(['accept', 'acceptAll', 'dismiss', 'next', 'previous'] as const).map((key) => [
 				REVIEW_KEYS[key],
 				() => {
-					named = key;
+					named = key === 'acceptAll' ? 'accept' : key;
 					return true;
 				}
 			])
@@ -1360,6 +1411,15 @@
 		const place = placeOf(target);
 		if (place && !place.contains(from)) pickNear(target);
 	}
+	/** The card last pressed or focused in, whose menu shows where no pointer hovers
+	 *  (`CardControls`). It outlives the focus, which goes with a phone's keyboard. */
+	let currentCard = $state<CardId | undefined>(undefined);
+	function onEnterCard(e: Event): void {
+		const card = e.target instanceof Element ? e.target.closest('.qm-card') : null;
+		if (!card) return;
+		const at = slotEls.findIndex((slot) => slot?.contains(card));
+		currentCard = at < 0 ? 'document' : model.cards[at]?.id;
+	}
 	/** The focus left the editor: the reader is no longer writing in it. */
 	function onLeave(e: FocusEvent): void {
 		if (e.relatedTarget instanceof Node && rootEl?.contains(e.relatedTarget)) return;
@@ -1438,13 +1498,24 @@
 		const sub = schema?.fields[key.field];
 		return sub ? labelOf(key.field, sub) : humanize(key.field);
 	}
+	/** Whether accepting the current change takes writing of the reader's: an addition that meets
+	 *  it goes in beside it. */
+	const reviewReplaces = $derived.by(() => {
+		const item = reviewing.items.find((it) => it.id === reviewing.lit);
+		return !!item && drewOutdated.includes(item.id) && !('insert' in item) && !('ahead' in item);
+	});
+	/** The host's box for the review bar, which is in the page only once the host has mounted. */
+	let barHost = $state.raw<HTMLElement | undefined>();
+	$effect(() => {
+		barHost = reviewBar?.();
+	});
+	/** Which of the open changes, from 1, is the current one; 0 for none. */
+	const reviewAt = $derived(reviewing.lit === undefined ? 0 : drewOrder.indexOf(reviewing.lit) + 1);
 	/** Where the current change stands and what it is to, for a screen reader to hear on each
 	 *  step. */
-	const reviewPlace = $derived.by(() => {
-		const id = reviewing.lit;
-		const at = id === undefined ? -1 : drewOrder.indexOf(id);
-		return at < 0 ? '' : merged.reviewPosition(at + 1, drewOrder.length, reviewName(id!));
-	});
+	const reviewPlace = $derived(
+		reviewAt && merged.reviewPosition(reviewAt, drewOrder.length, reviewName(reviewing.lit!))
+	);
 	// Card handles, for `setCaret`'s reveal hop: the one thing a leaf's own controller
 	// cannot do, since which group is open is the card's state (Card §revealLeaf).
 	type CardHandle = {
@@ -1490,7 +1561,7 @@
 			onActiveLeafChange?.({
 				field,
 				cardId: activeCardId,
-				...(byPointer(rootEl) && document.activeElement?.matches('.qm-remove')
+				...(byPointer(rootEl) && document.activeElement?.matches('.qm-array-row')
 					? { unmarked: true }
 					: {})
 			});
@@ -1612,7 +1683,8 @@
 				diagnostics: cells.length ? cells : [{ ...refusal, ...(args && { args }) }],
 				over: storedValue(id, isDocument, name)
 			});
-			refused = leaves.control(keyStr)?.el;
+			const control = leaves.control(keyStr)?.el;
+			refused = box && control?.contains(box.el) ? box.el : control;
 			tellHistory();
 			// Both channels, deliberately: the diagnostic pins to the field on
 			// screen, the error reaches the app's sink (core/errors.ts).
@@ -1641,7 +1713,11 @@
 					(d) =>
 						d.severity === 'error' &&
 						(d.path?.startsWith(`${path}.`) || d.path?.startsWith(`${path}[`))
-				);
+				)
+				.map((d) => {
+					const held = valueIn(value, nestedAddrForFieldPath(d.path!)?.steps ?? []);
+					return typeof held === 'string' ? { ...d, args: { value: held, ...d.args } } : d;
+				});
 		} catch {
 			return [];
 		} finally {
@@ -1659,6 +1735,10 @@
 	}
 
 	// ── Structure mutators (resolve id→index here, then reorder ids in lockstep) ──
+	const tripsOf = (id: string): Animation[] => {
+		const slot = slotEls[cardIndexOf(id)];
+		return slot ? reorderTrips(slot) : [];
+	};
 	/**
 	 * Scroll the card `id` into view once the mutation that placed it has rendered:
 	 * on a document of any length an insert lands off-screen, and a
@@ -1681,8 +1761,7 @@
 		// that moved in from off screen. The trip says the card moved; the scroll follows
 		// it to where it landed. `allSettled`, because a second reorder cancels the first
 		// and a cancelled run rejects.
-		const slot = slotEls[cardIndexOf(id)];
-		const trips = slot ? reorderTrips(slot) : [];
+		const trips = tripsOf(id);
 		if (trips.length) {
 			if (!(await span.resumes(Promise.allSettled(trips.map((trip) => trip.finished)))))
 				return false;
@@ -1695,7 +1774,7 @@
 	}
 	/** Returns the new card's session key, or `undefined` when the kind seeds nothing
 	 *  or the insert threw: what `insertCard` hands a host that wants to track it. The
-	 *  strip's own add `land`s focus in the new card; a host's leaves focus where it is. */
+	 *  editor's own add `land`s focus in the new card; a host's leaves focus where it is. */
 	function addCard(atIndex: number, kind: string, land = false): CardId | undefined {
 		try {
 			const overlay = doc.seedOverlay(kind);
@@ -1722,7 +1801,7 @@
 		}
 	}
 	/**
-	 * Focus the card the strip just added: its title where the page prints one, selected, so what is
+	 * Focus the card an add button just made: its title where the page prints one, selected, so what is
 	 * typed next names it, else its first field, else its body.
 	 *
 	 * A title takes it as the centring scroll starts, without a scroll of its own, so nothing typed
@@ -1796,36 +1875,43 @@
 		if (found) await land(found, undefined);
 		else cardRefs[cardIndexOf(id)]?.focusHeader();
 	}
-	// A kind picked off the menu lands focus in the card it added, so the menu's close
-	// hands none back to its trigger; an Escape out of the menu still does.
-	let picked = false;
-	function addPicked(atIndex: number, kind: string): void {
-		picked = addCard(atIndex, kind, true) != null;
-	}
-
 	// The list gesture's arming window (`motion.ts`): the reconcile that moves a slot is
 	// the trip, and every other reconcile that happens to move one is not.
 	const arm = reorderArm();
 	span.onEnd(arm.cancel);
 
-	function moveCardById(id: string, dir: -1 | 1): void {
+	function moveCardById(id: string, dir: -1 | 1, held = false): void {
 		const from = cardIndexOf(id);
 		if (from < 0) return;
-		shiftCard(from, from + dir);
+		shiftCard(from, from + dir, held);
 	}
-	function shiftCard(from: number, to: number): boolean {
+	/** A move from the card's menu. After a pointer's press the menu's button, `held`, stays where
+	 *  it was pressed (`hold.ts`), so the next one moves the card on where the page has room to
+	 *  scroll. */
+	function pressMove(id: string, dir: -1 | 1, held?: HTMLElement): void {
+		if (!held) return moveCardById(id, dir);
+		holdStill(
+			held,
+			() => moveCardById(id, dir, true),
+			() => tripsOf(id).length > 0
+		);
+		const slot = slotEls[cardIndexOf(id)];
+		if (slot) leadTrip(slot);
+	}
+	/** `held`: the page scrolls with the card already. */
+	function shiftCard(from: number, to: number, held: boolean): boolean {
 		if (to < 0 || to >= doc.cardCount) return false;
 		const id = cardIds[from]!;
 		const focused = document.activeElement;
-		const held = focused instanceof HTMLElement && slotEls[from]?.contains(focused);
+		const within = focused instanceof HTMLElement && slotEls[from]?.contains(focused);
 		const order = cardIds;
 		written.move(id, to);
 		history.moved(id, order, { from: spot });
 		bump('structure', id, to, { op: 'move', from, to });
-		if (held) void keepFocus(focused);
+		if (within) void keepFocus(focused);
 		// `nearest`: the card was already in view and only needs to stay there, so one
 		// that never left the viewport moves it not at all.
-		void scrollCardIntoView(id, 'nearest');
+		if (!held) void scrollCardIntoView(id, 'nearest');
 		const shown = model.cards[to];
 		if (shown) told = merged.cardMoved(nameOf(shown), to + 1, cardIds.length);
 		return true;
@@ -1837,16 +1923,14 @@
 		if (!(await span.resumes(tick()))) return;
 		if (el.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
 	}
-	/** A deleted card's place is taken by the next, its delete under the same finger, so a press
-	 *  this soon after a delete is the second half of a double tap. */
-	let deletedAt = -Infinity;
-	function removeCardById(id: string): void {
+	/** `keyed`: by a key in the card's menu, whose focus goes with it. */
+	function removeCardById(id: string, keyed = false): void {
 		const i = cardIndexOf(id);
 		if (i < 0) return;
-		// Held visibly, which a pointer's press on delete is not: some engines focus a
-		// pressed button, and the hand-on is the keyboard's.
+		// Held visibly, which a press by a pointer is not: the hand-on is the keyboard's.
 		const focused = document.activeElement;
-		const held = !!focused && !!slotEls[i]?.contains(focused) && focused.matches(':focus-visible');
+		const held =
+			keyed || (!!focused && !!slotEls[i]?.contains(focused) && focused.matches(':focus-visible'));
 		const { kind } = doc.card(i);
 		const shown = model.cards[i];
 		const name = shown ? nameOf(shown) : kindTitle(schemaOf(quill)[kind], kind);
@@ -1854,7 +1938,7 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		notice.say(merged.undoDeleted(name));
+		notice.say(merged.undoDeleted(name), true);
 		if (held) void focusAfterRemove(i);
 	}
 	/** The leaf of card `id`'s field or body, `document`'s under its own id. */
@@ -1986,12 +2070,12 @@
 			if (draft.card === id && gone(draft.name)) drafts.delete(key);
 	}
 	/** Hand the focus a removed card held to the title of the card before it, else the
-	 *  one that took its place, else the strip that adds one: a focused node the flush
+	 *  one that took its place, else the rule that adds one: a focused node the flush
 	 *  drops leaves the focus on the page's body, and the keyboard's place with it. */
 	async function focusAfterRemove(at: number): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
 		if (cardIds.length) cardRefs[Math.max(at - 1, 0)]?.focusHeader();
-		else rootEl?.querySelector<HTMLElement>('.qm-add-kind')?.focus();
+		else rootEl?.querySelector<HTMLElement>('.qm-card-rule-btn')?.focus();
 	}
 	/** Write card `id` as a `kind`, its values and its `$id` its own still. Two cards cannot hold one
 	 *  `$id` at once, so the original goes first and comes back where `insertCard` refuses: it
@@ -2078,7 +2162,7 @@
 	// stable-id keying; commit errors are id-keyed already. Nothing is dropped for
 	// being unwelcome — diagnostics never gate — but warnings do not draw: only
 	// errors reach a control (`routeAndResolve`).
-	const diagByKey = $derived.by(() => {
+	const standingErrors = $derived.by(() => {
 		const fromValidate = routeAndResolve(validation, cardIds);
 		const fromExternal = routeAndResolve(diagnostics, cardIds);
 		const refused = [...commitErrors.values()]
@@ -2091,6 +2175,22 @@
 			})
 			.flatMap(({ key, diagnostics }) => diagnostics.map((diagnostic) => ({ key, diagnostic })));
 		return mergeDiagnostics(fromValidate, fromExternal, refused);
+	});
+	/** The control whose entry is mended and not yet settled. */
+	let mended = $state.raw<{ key: string; steps: readonly PathStep[] }>();
+	const diagByKey = $derived(
+		mended ? withoutErrorsAt(standingErrors, mended.key, mended.steps) : standingErrors
+	);
+	setMending({
+		start(el) {
+			const key = leaves.keyOf(el);
+			if (key === undefined) return false;
+			const steps = stepsTo(el, leaves.control(key)!.el);
+			if (withoutErrorsAt(standingErrors, key, steps) === standingErrors) return false;
+			mended = { key, steps };
+			return true;
+		},
+		end: () => (mended = undefined)
 	});
 	function opsFor(id: string, isDocument: boolean) {
 		// One identity per field: the leaf registry, the DOM's three names, and the
@@ -2106,13 +2206,8 @@
 			commit: (name: string, value: unknown) => commitControl(id, isDocument, name, value),
 			drafted: (name: string, value: unknown) =>
 				value != null && drafts.get(leafKey(name))?.value === value,
-			move: (dir: -1 | 1) => moveCardById(id, dir),
-			remove: (pressed: boolean) => {
-				const now = performance.now();
-				if (pressed && now - deletedAt < DOUBLE_TAP_MS) return;
-				deletedAt = now;
-				removeCardById(id);
-			},
+			move: (dir: -1 | 1, held?: HTMLElement) => pressMove(id, dir, held),
+			remove: (pressed: boolean) => removeCardById(id, !pressed),
 			split: (cut: SectionCut) => splitCard(id, cut),
 			get sectionKind() {
 				return sections;
@@ -2141,7 +2236,6 @@
 	): CardModel {
 		const sections = cardSchema ? titleFirst(cardSections(cardSchema)) : [];
 		const hasBody = bodyEnabled(cardSchema);
-		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
 		return {
 			id,
 			isDocument,
@@ -2156,20 +2250,15 @@
 			provenance: provenanceMap(rows),
 			sections,
 			hasBody,
-			// The body ghosts its resolved `default:` exactly as a scalar does, and falls
-			// back to an invitation where a scalar shows nothing: an empty body is a
-			// surface to write on where an empty control is a value not yet given. The
+			// A body has no `default:`, and invites where an empty control shows nothing: it is a
+			// surface to write on, where a control is a value not yet given. The
 			// hook is pure by contract, so its answer is kept nowhere — a ghost holds
 			// still across a re-derive because the function does.
 			bodyGhost: hasBody
-				? resolveBodyGhost(
-						bodyDefault,
-						merged.bodyPlaceholder?.({ cardId: id, kind, isDocument }) ??
-							bodyInvitation(cardSchema?.body?.description),
-						merged.bodyGhost
-					)
-				: undefined,
-			bodyGhostInvites: hasBody && !bodyDefault
+				? (merged.bodyPlaceholder?.({ cardId: id, kind, isDocument }) ??
+						bodyInvitation(cardSchema?.body?.description)) ||
+					merged.bodyGhost
+				: undefined
 		};
 	}
 
@@ -2230,17 +2319,27 @@
 			: standing
 	);
 
+	/** A `#` typed in a text starts a card, there being a text a document can hold. */
+	const typable = $derived(model.document.hasBody || offered.some((k) => k.body));
+	/** What marks a control that adds a card. */
+	const addSign = $derived(typable ? '#' : '+');
+	/** The document's body ends the page: a quill with no kinds stands no add under it. */
+	const bodyLast = $derived(
+		model.document.hasBody && !kinds.length && !model.cards.length && !model.tips.length
+	);
+
 	// ── What a reference can name, published to the prose leaves (`paper.ts`) ──
 	const bibSource = $derived.by(() => {
 		const held = hasBibliography(quill) ? model.document.values[BIBLIOGRAPHY] : undefined;
 		return typeof held === 'string' ? held : '';
 	});
+	const bibliographyControl = () => leaves.control(fieldKeyToString({ field: BIBLIOGRAPHY }));
 	const bibliography = $derived(
 		hasBibliography(quill)
 			? {
 					source: bibSource,
-					open: (added: (key: string) => void) =>
-						leaves.control(fieldKeyToString({ field: BIBLIOGRAPHY }))?.open?.(added)
+					open: (added: (key: string) => void) => bibliographyControl()?.open?.(added),
+					edit: (key: string) => bibliographyControl()?.edit?.(key)
 				}
 			: undefined
 	);
@@ -3023,6 +3122,7 @@
 	bind:this={rootEl}
 	{@attach tooltips}
 	{@attach focusModality}
+	{@attach (root) => watchPresses(root.ownerDocument)}
 	{@attach (root) => hearLanded(root, onLanded)}
 	onkeydowncapture={onTyped}
 	onbeforeinputcapture={onNativeUndo}
@@ -3031,7 +3131,11 @@
 	onpastecapture={noteSpot}
 	onpointerdowncapture={onPick}
 	onmousedowncapture={onSecondPress}
-	onfocusin={onArrive}
+	onfocusin={(e) => {
+		onEnterCard(e);
+		onArrive(e);
+	}}
+	onclickcapture={onEnterCard}
 	onfocusout={onLeave}
 	onkeydown={(e) => {
 		onArrow(e);
@@ -3041,7 +3145,7 @@
 	ondrop={refuseFiles}
 >
 	<!-- `document` and the document's tips, which are its margin note. -->
-	<div class="qm-primary">
+	<div class={['qm-primary', { 'qm-primary-last': bodyLast }]}>
 		<Card
 			bind:this={documentCard}
 			card={model.document}
@@ -3057,6 +3161,7 @@
 			onChange={proseChanged}
 			{onError}
 			{leaves}
+			last={bodyLast}
 		/>
 
 		<!-- A fixed slot after `document`, ahead of the cards, so document-level guidance
@@ -3068,14 +3173,20 @@
 	</div>
 
 	{@render cardsAdded('head')}
-	<!-- A card and the seam over it are one slot, which is what a reorder moves: the rule that
+	<!-- A card and the rule over it are one slot, which is what a reorder moves: the rule that
 	 starts a card is the same rule wherever the card lands, so it rides along rather than
 	 being slid across. It is also the shape `animate:` asks for, being the keyed block's only
 	 child. -->
 	{#each model.cards as c, i (c.id)}
 		{@const removal = reviewing.cards.removes.get(c.id)}
-		<div class="qm-card-slot" bind:this={slotEls[i]} animate:reorder={arm.armed} in:slot out:slot>
-			{@render seam(i)}
+		<div
+			class={['qm-card-slot', { 'qm-current': c.id === currentCard }]}
+			bind:this={slotEls[i]}
+			animate:reorder={arm.armed}
+			in:slot
+			out:slot
+		>
+			<CardRule kinds={offered} sign={addSign} onAdd={(kind) => addCard(i, kind, true)} />
 			<!-- A removal's mark wraps the whole card it would take out, so the answer card
 			 stands under the card and not on it. A step lands the focus on it, out of the Tab
 			 walk. -->
@@ -3113,8 +3224,12 @@
 	{/each}
 	{@render cardsAdded('end')}
 	{#if kinds.length}
-		<div class="qm-add-card qm-add-card-bare"></div>
-		{@render adds()}
+		<CardRule
+			kinds={offered}
+			sign={addSign}
+			standing
+			onAdd={(kind) => addCard(model.cards.length, kind, true)}
+		/>
 	{/if}
 	<ReviewCard
 		bind:this={answerCard}
@@ -3123,13 +3238,25 @@
 		inset={reviewInset}
 		hidden={typing}
 		{asked}
-		outdated={reviewing.lit !== undefined && drewOutdated.includes(reviewing.lit)}
+		replaces={reviewReplaces}
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
+		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
 		onAnswer={answerCurrent}
 	/>
-	<div class="qm-visually-hidden" role="status">{reviewPlace}</div>
+	{#if barHost && drewOrder.length}
+		<ReviewBar
+			host={barHost}
+			at={reviewAt}
+			of={drewOrder.length}
+			idle={drewOrder.every((id) => drewOutdated.includes(id))}
+			note={reviewNote}
+			onStep={(dir) => void step(dir, false)}
+			onAll={(action) => answerReview('all', action)}
+		/>
+	{/if}
+	<div class="qm-visually-hidden" role="status">{reviewPlace || ''}</div>
 	<div class="qm-visually-hidden" role="status">{told}</div>
 	<!-- Beside the review's region rather than in it or in the toast's: a status is read whole,
 	 so a shared one would repeat what the other said. -->
@@ -3183,88 +3310,6 @@
 	{/if}
 {/snippet}
 
-<!-- The rule a card starts under, and on it the button that starts another there.
-
- With a mouse the button comes up as the pointer reaches the rule. Under a finger it stands where
- `/` and `#` cannot start one, below a card with no body to type them in, and only there is it a
- stop for Tab. It is gated on the schema declaring a card kind, there being nothing to seed
- otherwise. The rule is not, and nor is the card: a kind with no schema degrades to a
- recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
- trapped. -->
-{#snippet seam(atIndex: number)}
-	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
-	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.document}
-	{@const bare = !!above?.hasBody}
-	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
-		{#if kinds.length === 1}
-			<button
-				type="button"
-				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-				tabindex={bare ? -1 : undefined}
-				aria-label={merged.addCard(only)}
-				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
-			>
-		{:else if kinds.length}
-			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
-			 disclosure: it floats out of the page, so raising it moves no card, and
-			 it dismisses on pick, on Escape and on a click outside, none of which a
-			 `<details>` does. The trigger is bits-ui's `<button>`, which is why the
-			 rules below reach it through `:global`. -->
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger
-					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-					tabindex={bare ? -1 : undefined}
-					aria-label={merged.addCard(only)}><Icon name="plus" /></DropdownMenu.Trigger
-				>
-				<DropdownMenu.Portal to={rootEl}>
-					<DropdownMenu.Content
-						aria-label={merged.cardKindsLabel}
-						collisionBoundary={rootEl ?? []}
-						strategy="absolute"
-						sideOffset={spacePx(rootEl)}
-						onCloseAutoFocus={(e) => {
-							if (picked) e.preventDefault();
-							picked = false;
-						}}
-					>
-						<!-- Portalled out of the row but into the page's root, and carrying the
-						     marker itself: floating is still a detached subtree to the
-						     derivation, like FormatPopover and the enum listbox. The root is the
-						     flip's boundary for the reason it is theirs: it is the box that clips
-						     the surface where the consumer scrolls one. -->
-						<div class="qm-menu-surface qm-kind-menu" data-qm-root>
-							{#each kinds as k (k)}
-								<DropdownMenu.Item class="qm-menu-item" onSelect={() => addPicked(atIndex, k)}
-									>{kindTitle(schemaOf(quill)[k], k)}</DropdownMenu.Item
-								>
-							{/each}
-						</div>
-					</DropdownMenu.Content>
-				</DropdownMenu.Portal>
-			</DropdownMenu.Root>
-		{/if}
-	</div>
-{/snippet}
-
-<!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
- for these rather than finds them by position. Each shows what starts one from the keyboard, where
- a document has a body to type it in. -->
-{#snippet adds()}
-	{@const typed = model.document.hasBody || offered.some((k) => k.body)}
-	<div class="qm-add-kinds">
-		{#each kinds as k (k)}
-			{@const kind = kindTitle(schemaOf(quill)[k], k)}
-			<button
-				type="button"
-				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
-				aria-label={merged.addCard(kind)}
-				onmousedown={(e) => e.preventDefault()}
-				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '# ' : '+ '}{kind}</button
-			>
-		{/each}
-	</div>
-{/snippet}
-
 <style>
 	/* Pinned to the foot of whatever scrolls the surface, its gap handed back, so an offer
 	   raises a toast over the page without moving a card. A sticky box is only ever lifted to
@@ -3276,7 +3321,7 @@
 		bottom: var(--_qm-space-3);
 		z-index: 3;
 		display: flex;
-		flex: var(--toast-room, 0 0 0);
+		flex: var(--tail-room, 0 0 0);
 		justify-content: center;
 		align-items: flex-end;
 		margin-top: calc(-1 * var(--_qm-space-5));
@@ -3359,19 +3404,31 @@
 		/* The tail is the toast's slot, not padding: a sticky box stops at its scroller's
 		   padding, and a slot ending above the pane's foot would hold its toast there. */
 		padding-block-end: 0;
-		--toast-room: 1 0 var(--_qm-tail);
+		--tail-room: 1 0 var(--_qm-tail);
 		--title-hold: sticky;
 	}
-	/* The page's tone is handed down to a card's title, which rides over what scrolls under
-	 it. `isolation` keeps that order inside the card, so nothing in one stands over a
-	 surface the root floats. */
+	/* A card's title rides over what scrolls under it. `isolation` keeps that order inside the
+	 card, so nothing in one stands over a surface the root floats. */
 	.qm-primary,
 	.qm-card-slot {
 		isolation: isolate;
-		background: inherit;
+	}
+	/* An open panel hangs over the card after its own, and under what the root floats. */
+	:is(.qm-primary, .qm-card-slot):has(:global(.qm-island-panel:not([hidden]))),
+	:global(:where(.qm-editor > [data-bits-floating-content-wrapper] > *)) {
+		z-index: 1;
 	}
 	.qm-primary {
 		padding-block-start: var(--_qm-space-5);
+	}
+	/* The pane's tail is the body's to click into, so the toast's slot takes none of it. */
+	.qm-primary-last {
+		display: flex;
+		flex-direction: column;
+		flex: 1 0 auto;
+	}
+	.qm-primary-last ~ .qm-toast-slot {
+		flex: 0 0 0;
 	}
 	.qm-card-slot {
 		display: flex;
@@ -3385,7 +3442,6 @@
 	   answer card is for is told from the open ones round it by more than strength. */
 	.qm-review-card-remove {
 		display: contents;
-		background: inherit;
 	}
 	.qm-review-card-remove.qm-review-on {
 		display: block;
@@ -3435,11 +3491,6 @@
 		pointer-events: none;
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	/* A switch's track keeps its own shape under the mark. */
-	:global(.qm-toggle[data-qm-proposed])::after,
-	:global(.qm-review-added-box .qm-toggle)::after {
-		border-radius: inherit;
-	}
 	/* The current one's edge is solid and a step heavier, as a removed card's ring is. */
 	:global([data-qm-proposed-lit])::after,
 	:global(.qm-review-lit > .qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
@@ -3448,17 +3499,38 @@
 		outline-width: var(--_qm-vertical-width);
 		outline-offset: calc(-1 * var(--_qm-vertical-width));
 	}
+	/* A switch and a tick say their state in a fill, which a tint over it blends with, so the
+	   mark is a tinted band round them and leaves the fill as it is. */
+	:global(:is(.qm-toggle, .qm-tick)[data-qm-proposed])::after,
+	:global(.qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
+		inset: calc(-1 * var(--_qm-space));
+		border: var(--_qm-space) solid var(--_qm-review-tint);
+		border-radius: calc(var(--_qm-radius-inner) + var(--_qm-space));
+		background: none;
+	}
+	:global(.qm-toggle[data-qm-proposed])::after,
+	:global(.qm-review-added-box .qm-toggle)::after {
+		border-radius: var(--_qm-radius-pill);
+	}
+	:global(:is(.qm-toggle, .qm-tick)[data-qm-proposed-lit])::after,
+	:global(.qm-review-lit > .qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
+		border-color: var(--_qm-review-lit);
+		background: none;
+	}
 	:global([data-qm-removes]) {
 		text-decoration: line-through;
 		text-decoration-color: var(--_qm-review-line);
 	}
 	/* A member a proposal would add, drawn as its own control holding the value: each box in it
-	   under the tint, which a box's own fill keeps beneath, and the current one ringed. A switch's
-	   track and a tick's square paint their state over any image, so they take the overlay a
-	   proposed switch does. */
+	   under the tint, which a box's own fill keeps beneath, and the current one ringed. A switch
+	   and a tick take the band a proposed one does. */
 	:global(.qm-review-added-box) {
 		display: contents;
 		pointer-events: none;
+	}
+	/* What a record would add is read and not written, so a list in it offers no row. */
+	:global(.qm-review-added-box .qm-add-below) {
+		display: none;
 	}
 	:global(.qm-review-added-box :is(.qm-control-box, .qm-input)) {
 		background-image: linear-gradient(var(--_qm-review-tint), var(--_qm-review-tint));
@@ -3562,119 +3634,7 @@
 			outline: var(--_qm-border-width) solid CanvasText;
 		}
 	}
-	/* The rule runs to the page's edges, past the column, drawn as an outset of nothing so it
-	 adds no width to scroll. It stands in the middle of the button on it. */
-	.qm-add-card {
-		position: relative;
-		display: flex;
-		justify-content: center;
-		min-height: var(--_qm-tap-min);
-	}
-	.qm-add-card::before {
-		content: '';
-		position: absolute;
-		inset-inline: 0;
-		inset-block-start: calc(50% - var(--_qm-border-width) / 2);
-		height: var(--_qm-border-width);
-		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
-	}
-	.qm-add-card-bare {
-		min-height: 0;
-	}
-	.qm-card-slot > .qm-add-card-bare {
+	.qm-card-slot > :global(.qm-card-rule) {
 		margin-block-end: var(--_qm-space);
-	}
-	.qm-kind-menu {
-		max-height: var(--bits-dropdown-menu-content-available-height);
-		overflow-y: auto;
-	}
-	/* A round of the page set on the rule, edged as the rule is.
-
-	 `:global`, because the multi-kind trigger is bits-ui's own element and a `class`
-	 passed to a primitive is a plain string that never picks up the scoping hash:
-	 the same seam the enum trigger is styled through. */
-	.qm-add-card :global(.qm-add-btn) {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--_qm-space);
-		box-sizing: border-box;
-		width: calc(var(--_qm-space-5) + var(--_qm-space));
-		height: calc(var(--_qm-space-5) + var(--_qm-space));
-		align-self: center;
-		padding: 0;
-		border: var(--_qm-border-width) solid var(--_qm-divider);
-		background: var(--_qm-page);
-		transition:
-			border-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-add-card :global(.qm-add-btn svg) {
-		width: var(--_qm-glyph-control);
-		height: var(--_qm-glyph-control);
-	}
-	.qm-add-card :global(.qm-add-btn:hover),
-	.qm-add-card :global(.qm-add-btn[data-state='open']) {
-		border-color: var(--_qm-well-edge-active);
-		color: var(--_qm-ink);
-	}
-	@media (hover: hover) {
-		.qm-add-card::after {
-			content: '';
-			position: absolute;
-			inset-inline: 0;
-			inset-block: calc(50% - var(--_qm-space-3));
-		}
-		.qm-add-card :global(.qm-add-btn) {
-			z-index: 1;
-		}
-		.qm-add-card:not(:hover) :global(.qm-add-btn:not(:focus-visible, [data-state='open'])) {
-			border-color: transparent;
-			background: none;
-			color: transparent;
-		}
-		.qm-add-card-bare :global(.qm-add-btn) {
-			position: absolute;
-			inset-block-start: 50%;
-			translate: 0 -50%;
-		}
-	}
-	@media not (hover: hover) {
-		.qm-add-card-bare :global(.qm-add-btn) {
-			display: none;
-		}
-	}
-	/* No rule runs under these: a rule starts a card, and here there is none yet. */
-	/* The pills stand as tall under a finger as under a pointer, their targets overhanging, and
-	 the lines keep the targets apart. */
-	.qm-add-kinds {
-		--pill: calc(var(--_qm-space) * 7);
-		display: flex;
-		flex-wrap: wrap;
-		gap: max(var(--_qm-space-2), var(--_qm-tap-min) - var(--pill)) var(--_qm-space-2);
-	}
-	.qm-add-kind {
-		display: inline-flex;
-		align-items: center;
-		max-width: 100%;
-		min-height: var(--pill);
-		padding: var(--_qm-space) var(--_qm-space-3);
-		border: var(--_qm-border-width) solid var(--_qm-divider);
-		font-size: var(--_qm-text-label);
-		font-weight: var(--_qm-weight-mid);
-		line-height: var(--_qm-leading-tight);
-		text-align: start;
-		overflow-wrap: anywhere;
-	}
-	@media (hover: hover) {
-		.qm-add-kind:hover {
-			border-color: var(--_qm-well-edge-active);
-		}
-	}
-	@media (forced-colors: active) {
-		.qm-add-card::before {
-			border-image: none;
-			background: CanvasText;
-		}
 	}
 </style>

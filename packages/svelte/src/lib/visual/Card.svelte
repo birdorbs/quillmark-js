@@ -46,7 +46,8 @@
 		commit: (name: string, value: unknown) => void;
 		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
 		drafted: (name: string, value: unknown) => boolean;
-		move: (dir: -1 | 1) => void;
+		/** `held`: the control a pointer pressed, which the move keeps in place. */
+		move: (dir: -1 | 1, held?: HTMLElement) => void;
 		remove: (pressed: boolean) => void;
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
@@ -87,6 +88,8 @@
 		/** Words the header carries beside its controls, as a review's tag on a card it would
 		 *  take out. */
 		tag?: string;
+		/** The body is the last thing on the page, and the room under it is its to click into. */
+		last?: boolean;
 	}
 	let {
 		card,
@@ -102,7 +105,8 @@
 		onChange,
 		onError,
 		leaves,
-		tag
+		tag,
+		last = false
 	}: Props = $props();
 
 	const reviewing = review();
@@ -148,6 +152,11 @@
 		}
 	}
 	let bodyField = $state<ProseField | undefined>(undefined);
+	const intoEnd = (e: MouseEvent): void => {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		leaves?.prose(ops.leafKey(undefined))?.arrive(-1);
+	};
 	// A press in the body's margin, the region's own padding or the leaf's wrapper, lands a
 	// caret at the nearest text, so the whole region past the fields is the body's target.
 	function onBodyMousedown(e: MouseEvent): void {
@@ -158,7 +167,7 @@
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
 	const title = $derived(titleOf(card.sections));
-	/** The bibliography, a button after the sections (`BibliographyField`). */
+	/** The bibliography, a button after the sections where it draws one (`BibliographyField`). */
 	const works = $derived(
 		card.sections.flatMap((s) => s.fields).find((f) => f.control === 'bibliography')
 	);
@@ -261,10 +270,15 @@
 	/** Focus the title, or the header's first live control on a recovery shell, which has no title
 	 *  to focus. */
 	export function focusHeader(): void {
-		const controls = el?.querySelectorAll<HTMLElement>(
-			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
+		const [title, control] = [
+			"[contenteditable='true']",
+			"button:not(.qm-field-hint, :disabled, [aria-disabled='true'])"
+		].map((live) =>
+			[...(el?.querySelectorAll<HTMLElement>(`.qm-card-header ${live}`) ?? [])].find(
+				(c) => c.checkVisibility?.() ?? true
+			)
 		);
-		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
+		(title ?? control)?.focus();
 	}
 </script>
 
@@ -281,7 +295,8 @@
 		'qm-card',
 		{
 			'qm-document': card.isDocument,
-			'qm-unschemable': card.unschemable
+			'qm-unschemable': card.unschemable,
+			'qm-last': last
 		}
 	]}
 	data-qm-card={card.kind}
@@ -300,8 +315,9 @@
 				onkeydowncapture={onHeaderKeydown}
 				{@attach stuckHeader}
 			>
-				{#if title}{@render titleLeaf(title)}{/if}
+				<!-- Before the title, so Tab from it goes on to what the card holds. -->
 				{@render controls(named)}
+				{#if title}{@render titleLeaf(title)}{/if}
 			</header>
 		{:else if title}
 			<div class="qm-page-title">{@render titleLeaf(title)}</div>
@@ -413,8 +429,7 @@
 						unframed
 						label={t.strings.bodyLabel}
 						placeholder={card.bodyGhost}
-						placeholderInvites={card.bodyGhostInvites}
-						placeholderUntilEdit
+						placeholderInvites
 						leafKey={ops.leafKey(undefined)}
 						{onFocus}
 						{onCaretMove}
@@ -424,6 +439,10 @@
 					/>
 					<DiagnosticList diagnostics={ops.diagFor(undefined)} />
 				</div>
+				{#if last}
+					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<div class="qm-body-rest" onmousedown={intoEnd}></div>
+				{/if}
 			{/if}
 		</div>
 	{/if}
@@ -484,14 +503,7 @@
 {#snippet controls(name: string)}
 	<div class="qm-card-header-right">
 		{#if tag}<span class="qm-card-tag">{tag}</span>{/if}
-		<CardControls
-			{isFirst}
-			{isLast}
-			{name}
-			onMoveUp={() => ops.move(-1)}
-			onMoveDown={() => ops.move(1)}
-			onDelete={(pressed) => ops.remove(pressed)}
-		/>
+		<CardControls {isFirst} {isLast} {name} onMove={ops.move} onDelete={ops.remove} />
 	</div>
 {/snippet}
 
@@ -535,13 +547,11 @@
 <style>
 	/* A stretch of the page and no plane of its own: the rule over it and its title are what
 	 say a card starts here (`VisualEditorInner` draws the rule), and everything in it starts
-	 and ends on the page's one column. The ground is inherited down to the header, which
-	 rides over what scrolls under it. */
+	 and ends on the page's one column. */
 	.qm-card {
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
-		background: inherit;
 	}
 	.qm-page-title {
 		margin-block-end: var(--_qm-space);
@@ -566,8 +576,9 @@
 		gap: var(--_qm-space-2);
 		padding-block: var(--_qm-space);
 		margin-block: calc(-1 * var(--_qm-space));
-		background: inherit;
 		container-type: inline-size;
+		/* What the title gives up to the controls set over its row. */
+		--controls-room: calc(var(--_qm-tap-min) + var(--_qm-space-2));
 	}
 	/* The rule over a card says where it starts, so its title stands close to what it titles: what a
 	 tap target is taller than the title's line overhangs both. */
@@ -576,6 +587,10 @@
 			-1 * var(--_qm-space) -
 				max(0px, (var(--_qm-tap-min) - var(--_qm-text-title) * var(--_qm-leading-tight)) / 2)
 		);
+	}
+	/* What follows here is a sentence, which the header would cover. */
+	.qm-card-header:has(+ .qm-card-recovery) {
+		margin-block-end: calc(-1 * var(--_qm-space));
 	}
 	.qm-card-header + .qm-card-body > .qm-card-meta {
 		margin-block-start: var(--_qm-space);
@@ -596,9 +611,15 @@
 		inset-inline: 0;
 		inset-block-start: 100%;
 		height: var(--_qm-space-3);
-		background: linear-gradient(var(--_qm-page), transparent);
+		border-image: linear-gradient(var(--_qm-page), transparent) 0 fill / 0 / 0 100vw;
 		opacity: 0;
 		pointer-events: none;
+	}
+	/* Only held has it a ground: at rest its box overhangs the first label under it, which a
+	 ground would cut. The ground and the fade under it run to the pane's edges, as a wide table
+	 under them does, each drawn as an outset, which adds no width to scroll. */
+	.qm-card-header:global([data-stuck]) {
+		border-image: linear-gradient(var(--_qm-page), var(--_qm-page)) 0 fill / 0 / 0 100vw;
 	}
 	.qm-card-header:global([data-stuck])::after {
 		opacity: 1;
@@ -611,12 +632,20 @@
 	.qm-card-header-right {
 		display: flex;
 		flex: none;
+		order: 1;
+		/* Over the kind's line, which runs under them. */
+		z-index: 1;
 		align-items: center;
 		gap: var(--_qm-space-2);
 		margin-block-start: var(--controls-drop);
 		/* The overhang is the tap target's own centring given back, so the last glyph ends on
 		 the page's column rather than the pad around it. */
 		margin-inline-end: calc(-1 * (var(--_qm-tap-min) - var(--_qm-glyph-control)) / 2);
+	}
+	@media (pointer: coarse) {
+		.qm-card-header-right {
+			--_qm-glyph-control: 18px;
+		}
 	}
 	.qm-card-header > :global(.qm-field) {
 		flex: 1;
@@ -637,7 +666,7 @@
 		);
 	}
 	.qm-card-header-kind > :global(.qm-field > .qm-field-label-row) {
-		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+		padding-inline-end: var(--controls-room);
 	}
 	/* Held at the top it is the title alone, one line of it beside the controls. */
 	.qm-card-header:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
@@ -645,7 +674,7 @@
 		padding-block: var(--title-pad);
 	}
 	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
-		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+		padding-inline-end: var(--controls-room);
 	}
 	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > .qm-card-header-right {
 		margin-block-start: var(--controls-drop);
@@ -709,6 +738,11 @@
 	}
 	.qm-works {
 		max-width: 100%;
+	}
+	/* A bibliography that draws no button takes no room, and neither does what holds it alone. */
+	.qm-works:has(:global(.qm-bibliography.quiet)),
+	:is(.qm-card-meta, .qm-groups):not(:has(.qm-section, .qm-group, :global(.qm-bib-button))) {
+		position: absolute;
 	}
 	/* The open section's line, from its name to its last field's foot. On the group, whose
 	 height its panel gives, so it draws out and back with the fields; a border, which forced
@@ -807,6 +841,8 @@
 		/* What a section holds stands one step in from its name, as an object's cells do from
 		 theirs, so the card's own fields and body are told from it. */
 		padding-inline-start: var(--_qm-nest);
+		/* What the section's line leaves of that step to a list's handle. */
+		--_handle-room: calc(var(--_qm-nest) - var(--_qm-vertical-width));
 	}
 	.qm-group.qm-open .qm-group-panel-inner {
 		overflow-clip-margin: calc(2 * var(--_qm-ring-reach));
@@ -823,6 +859,16 @@
 		gap: var(--_qm-space);
 		padding-block: var(--_qm-space-2);
 		margin-block-end: calc(-1 * var(--_qm-space-2));
+	}
+	/* The page under the document's last body, down to the pane's foot. Its own box and not the
+	 leaf's, so the keyboard's ring stays round the text. */
+	.qm-last,
+	.qm-last > .qm-card-body {
+		flex: 1 0 auto;
+	}
+	.qm-body-rest {
+		flex: var(--tail-room, 0 0 0);
+		cursor: text;
 	}
 	/* A reading measure, held by the end padding so the strip past it still lands a
 	 caret. A box runs the column's width because its box says where it ends; a line of
@@ -848,6 +894,7 @@
 	}
 	/* One typographic role with a title. */
 	.qm-card-title-static {
+		padding-block: var(--title-pad);
 		font-size: var(--_qm-text-title);
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);

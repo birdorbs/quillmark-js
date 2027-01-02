@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 // A paper's fields past its body: an array of `richtext` rows, each holding its equations and its
-// references through an edit, a split and a join, and its bibliography, a button that opens a dialog.
+// references through an edit, a split and a join, and its bibliography, a dialog the text opens.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { tick } from 'svelte';
-import { Selection } from 'prosemirror-state';
+import { NodeSelection, Selection } from 'prosemirror-state';
 import type { Content, Document } from '@quillmark/wasm';
 import { type ReviewEvent } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { bibEntries } from '$lib/core/codec/bibtex';
 import { runRefRow } from '$lib/core/codec/refs';
-import { type as typeText } from '../codec/_util.js';
+import { stubRects, type as typeText } from '../codec/_util.js';
 import {
 	field,
 	mountEditor,
@@ -91,14 +91,21 @@ describe('a bibliography', () => {
 
 	const line = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm-bib-button')!;
 
-	function open(source?: string) {
+	const listOf = (target: HTMLElement) => target.querySelector<HTMLElement>('.qm-works .qm-field')!;
+	/** Open the list with nothing on the page to press. */
+	const openList = (editor: { focusField(path: string): Promise<void> }) =>
+		editor.focusField('document.bibliography');
+
+	async function open(source?: string) {
 		const doc = load('One');
 		if (source !== undefined) doc.setBibliography(source);
-		const { target } = mountEditor(probe(), doc);
-		const scope = field(target, S.bibliographyLabel);
-		line(scope).click();
+		const { target, editor } = mountEditor(probe(), doc);
+		const scope = listOf(target);
+		const reopen = () => openList(editor);
+		await reopen();
 		return {
 			scope,
+			reopen,
 			stored: () => doc.bibliography,
 			names: () =>
 				[...scope.querySelectorAll('.qm-bib-row .qm-bib-words')].map((n) =>
@@ -117,6 +124,16 @@ describe('a bibliography', () => {
 		};
 	}
 
+	/** Delete a row by its dots' menu. */
+	async function removeRow(scope: HTMLElement, k: number): Promise<void> {
+		const row = scope.querySelectorAll<HTMLElement>('.qm-bib-row')[k]!;
+		row.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await tick();
+		row.querySelector<HTMLElement>('.qm-line-handle')!.click();
+		document.querySelector<HTMLElement>('.qm-line-menu-item')!.click();
+		await tick();
+	}
+
 	const side = (scope: HTMLElement, name: string) =>
 		[...scope.querySelectorAll<HTMLButtonElement>('[aria-pressed]')].find(
 			(b) => b.textContent!.trim() === name
@@ -128,7 +145,7 @@ describe('a bibliography', () => {
 	}
 
 	it('adds from a file only the works it does not hold, as one step', async () => {
-		const { scope, stored, choose } = open(ROE);
+		const { scope, stored, choose } = await open(ROE);
 		await choose(file('b.bib', `${ROE}\r\n${DOE}`));
 		const added = `${ROE}\n\n${DOE}\n`;
 		expect(stored()).toBe(added);
@@ -141,7 +158,7 @@ describe('a bibliography', () => {
 	});
 
 	it('edits and removes one work, and leaves the rest of the source as it was', async () => {
-		const { scope, stored, names, button } = open(`${NOTES}${ROE}\n\n${DOE}`);
+		const { scope, stored, names } = await open(`${NOTES}${ROE}\n\n${DOE}`);
 		scope.querySelectorAll<HTMLElement>('.qm-bib-summary')[0]!.click();
 		await tick();
 		await turn(scope);
@@ -153,9 +170,19 @@ describe('a bibliography', () => {
 		await tick();
 		expect(names()[0]).toBe('Roe On Edges');
 		expect(stored()).toBe(`${NOTES}${ROE.replace('Lines', 'Edges')}\n\n${DOE}`);
-		button(S.arrayRowAction(S.arrayRemove, 'Roe')).click();
+		await removeRow(scope, 0);
 		await settle();
 		expect(stored()).toBe(`${NOTES}${DOE}`);
+	});
+
+	it('moves a work over what stands between two, which keeps its place', async () => {
+		const { scope, stored } = await open(`${ROE}\n\n% kept\n${DOE}\n`);
+		const first = scope.querySelector<HTMLElement>('.qm-bib-summary')!;
+		first.focus();
+		press(first, 'ArrowDown', { altKey: true });
+		await settle();
+		expect(stored()).toBe(`${DOE}\n\n% kept\n${ROE}\n`);
+		expect(document.activeElement).toBe(first);
 	});
 
 	const rowAt = (scope: HTMLElement, k: number) =>
@@ -170,7 +197,7 @@ describe('a bibliography', () => {
 	const fill = (scope: HTMLElement, name: string, text: string) => type(cell(scope, name), text);
 
 	it('keeps what is typed in the box while the list changes around it', async () => {
-		const { scope, button, choose } = open(ROE);
+		const { scope, button, choose } = await open(ROE);
 		button(S.arrayAddTo(S.bibliographyLabel)).click();
 		await settle();
 		await turn(scope);
@@ -185,8 +212,8 @@ describe('a bibliography', () => {
 	});
 
 	it('puts a removed work back once a later edit is taken back', async () => {
-		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}`);
-		button(S.arrayRowAction(S.arrayRemove, 'Roe')).click();
+		const { scope, stored, names } = await open(`${ROE}\n\n${DOE}`);
+		await removeRow(scope, 0);
 		await settle();
 		rowAt(scope, 0).click();
 		await tick();
@@ -202,7 +229,7 @@ describe('a bibliography', () => {
 	});
 
 	it('keeps the row of a work whose text is broken or cleared', async () => {
-		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}\n`);
+		const { scope, stored, names } = await open(`${ROE}\n\n${DOE}\n`);
 		rowAt(scope, 0).click();
 		await tick();
 		await turn(scope);
@@ -214,7 +241,7 @@ describe('a bibliography', () => {
 		(source(scope) as unknown as HTMLElement).dispatchEvent(new Event('blur'));
 		await tick();
 		expect(names()).toEqual(['roe', 'Two']);
-		button(S.arrayRowAction(S.arrayRemove, 'Two')).click();
+		await removeRow(scope, 1);
 		await settle();
 		expect(names()).toEqual(['roe']);
 		const text = source(scope);
@@ -233,9 +260,9 @@ describe('a bibliography', () => {
 			onReview: (e) => events.push(e)
 		});
 		await settle();
-		const scope = field(target, S.bibliographyLabel);
+		const scope = listOf(target);
 		line(scope).click();
-		scope.querySelector<HTMLElement>('.qm-bib-remove')!.click();
+		await removeRow(scope, 0);
 		await settle();
 		expect(doc.bibliography).toBe(DOE);
 		expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(1);
@@ -253,33 +280,39 @@ describe('a bibliography', () => {
 				}
 			]
 		});
-		const scope = field(target, S.bibliographyLabel);
+		const scope = listOf(target);
 		expect(line(scope).textContent).toContain(S.groupFlagged);
 		line(scope).click();
 		await settle();
 		expect(scope.querySelector('.qm-diag-list')!.textContent).toContain('Dropped one entry');
 	});
 
-	it('counts its works, and opens on the form while it holds none', async () => {
-		const { scope, stored } = open();
-		expect(line(scope).textContent!.trim()).toBe(S.bibliographyLabel);
+	it('draws nothing on the page while nothing is wrong with it', () => {
+		const doc = load('One');
+		doc.setBibliography(ROE);
+		const { target } = mountEditor(probe(), doc);
+		expect(line(listOf(target))).toBeNull();
+	});
+
+	it('opens on the form while it holds none', async () => {
+		const { scope, stored, names } = await open();
 		expect(document.activeElement).toBe(cell(scope, 'title'));
 		await turn(scope);
 		paste(scope, `${ROE}\n${DOE}`);
 		await settle();
 		expect(stored()).toBe(`${ROE}\n${DOE}\n`);
-		expect(line(scope).textContent).toContain('2');
+		expect(names()).toHaveLength(2);
 	});
 
 	it('adds a work typed in the box as it shuts, and keeps there what names none', async () => {
-		const { scope, stored, button } = open();
+		const { scope, stored, button, reopen } = await open();
 		await turn(scope);
 		type(box(scope), 'refs.bib');
 		button(S.bibliographyDone).click();
 		await settle();
 		expect(scope.querySelector('dialog')!.open).toBe(false);
 		expect(stored()).toBeUndefined();
-		line(scope).click();
+		await reopen();
 		expect(box(scope).value).toBe('refs.bib');
 		type(box(scope), DOE);
 		button(S.bibliographyDone).click();
@@ -288,7 +321,7 @@ describe('a bibliography', () => {
 	});
 
 	it('adds a source from the form after the works it holds, and says how to cite it', async () => {
-		const { scope, stored, names, button } = open(ROE);
+		const { scope, stored, names, button } = await open(ROE);
 		button(S.arrayAddTo(S.bibliographyLabel)).click();
 		await settle();
 		fill(scope, 'title', 'Alone on the Rock');
@@ -302,7 +335,7 @@ describe('a bibliography', () => {
 	});
 
 	it('keeps a form that gives no title or no year, and says which', async () => {
-		const { scope, stored, button } = open();
+		const { scope, stored, button, reopen } = await open();
 		fill(scope, 'year', 'May 2023');
 		button(S.arrayAdd).click();
 		await settle();
@@ -315,7 +348,7 @@ describe('a bibliography', () => {
 		button(S.bibliographyDone).click();
 		await settle();
 		expect(stored()).toBeUndefined();
-		line(scope).click();
+		await reopen();
 		await settle();
 		expect(document.activeElement).toBe(cell(scope, 'title'));
 		button(S.arrayAdd).click();
@@ -328,7 +361,7 @@ describe('a bibliography', () => {
 	it('edits a work in the form, and leaves what the form does not show', async () => {
 		const FULL =
 			'@article{gull,\n  title = {On {DNA}},\n  journal = pub,\n  note = {n},\n  year = 2020\n}';
-		const { scope, stored } = open(`${NOTES}${FULL}\n\n${DOE}`);
+		const { scope, stored } = await open(`${NOTES}${FULL}\n\n${DOE}`);
 		rowAt(scope, 0).click();
 		await tick();
 		expect(cell(scope, 'journal').value).toBe('Press');
@@ -347,7 +380,7 @@ describe('a bibliography', () => {
 	});
 
 	it('writes no year that is none, and says so once the field is left', async () => {
-		const { scope, stored } = open(ROE);
+		const { scope, stored } = await open(ROE);
 		rowAt(scope, 0).click();
 		await tick();
 		fill(scope, 'year', '20');
@@ -364,7 +397,7 @@ describe('a bibliography', () => {
 	});
 
 	it('reads the form again after an undo', async () => {
-		const { scope, stored } = open(ROE);
+		const { scope, stored } = await open(ROE);
 		rowAt(scope, 0).click();
 		await tick();
 		fill(scope, 'title', 'On Edges');
@@ -376,7 +409,7 @@ describe('a bibliography', () => {
 	});
 
 	it('holds a work the form cannot say on its BibTeX, and says why', async () => {
-		const { scope } = open('@book{k, title = {On $\\alpha$}}');
+		const { scope } = await open('@book{k, title = {On $\\alpha$}}');
 		rowAt(scope, 0).click();
 		await tick();
 		expect(source(scope)).not.toBeNull();
@@ -386,7 +419,7 @@ describe('a bibliography', () => {
 	});
 
 	it('opens on the form over what the works left behind, and keeps it', async () => {
-		const { scope, stored, button } = open(NOTES);
+		const { scope, stored, button } = await open(NOTES);
 		fill(scope, 'title', 'Two');
 		button(S.arrayAdd).click();
 		await settle();
@@ -394,7 +427,7 @@ describe('a bibliography', () => {
 	});
 
 	it('mends text that names no work, by way of the form', async () => {
-		const { scope, stored, button } = open('roe');
+		const { scope, stored, button } = await open('roe');
 		type(box(scope), DOE);
 		await turn(scope, S.bibliographyForm);
 		fill(scope, 'title', 'Three');
@@ -405,7 +438,7 @@ describe('a bibliography', () => {
 	});
 
 	it('shows a new source either way, and loses nothing between the two', async () => {
-		const { scope, stored, button } = open();
+		const { scope, stored, button } = await open();
 		fill(scope, 'title', 'Alone on the Rock');
 		fill(scope, 'year', '201');
 		await turn(scope);
@@ -426,7 +459,7 @@ describe('a bibliography', () => {
 	});
 
 	it('takes BibTeX pasted in a field of the form for a new work', async () => {
-		const { scope, stored } = open();
+		const { scope, stored } = await open();
 		const e = new Event('paste', { bubbles: true, cancelable: true });
 		Object.assign(e, { clipboardData: { getData: () => DOE } });
 		cell(scope, 'title').dispatchEvent(e);
@@ -470,7 +503,7 @@ describe('a bibliography', () => {
 			Object.defineProperty(box, 'offsetWidth', { value: 300 });
 			document.body.append(box);
 			const mounted = mountInner(q, doc, { beside: () => box });
-			const scope = field(mounted.target, S.bibliographyLabel);
+			const scope = listOf(mounted.target);
 			const done = () =>
 				[...scope.querySelectorAll('button')].find(
 					(b) => b.textContent!.trim() === S.bibliographyDone
@@ -479,10 +512,10 @@ describe('a bibliography', () => {
 		}
 
 		it('stands over the host’s box, and gives the focus back to the text it was opened from', async () => {
-			const { target, box, scope, done, pane } = await openBeside(load('One'));
+			const { target, editor, box, scope, done, pane } = await openBeside(load('One'));
 			const text = rows(target)[0]!;
 			text.focus();
-			line(scope).click();
+			await openList(editor);
 			await settle();
 			expect(pane.open).toBe(true);
 			expect([pane.style.left, pane.style.top, pane.style.width, pane.style.height]).toEqual([
@@ -531,6 +564,39 @@ describe('a bibliography', () => {
 			expect(core.exportMarkdown(doc.card(0).body)).toContain(
 				`[@${bibEntries(doc.bibliography!)[1]!.key}]`
 			);
+			press(text, 'z', { ctrlKey: true });
+			await settle();
+			expect(doc.bibliography).toBe(ROE);
+			expect(core.exportMarkdown(doc.card(0).body)).not.toContain('[@');
+			expect(pane.open).toBe(false);
+			box.remove();
+		});
+
+		it('opens from a citation on the source it names, and goes back to the text after it', async () => {
+			const unstub = stubRects();
+			const doc = load('One [@doe].');
+			doc.setBibliography(`${ROE}\n\n${DOE}`);
+			const { editor, target, box, scope, done, pane } = await openBeside(doc);
+			rows(target)[0]!.focus();
+			await settle();
+			const { view } = editor.getActiveLeaf()!.views;
+			let at = -1;
+			view.state.doc.descendants((node, pos) => {
+				if (node.attrs.islandType === 'ref') at = pos;
+			});
+			view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+			press(view.dom, 'Enter');
+			await settle();
+			[...target.querySelectorAll<HTMLElement>('.qm-ref-edit')].at(-1)!.click();
+			await settle();
+			expect(pane.open).toBe(true);
+			expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(2);
+			expect(document.activeElement).toBe(rowAt(scope, 1));
+			expect(cell(scope, 'title').value).toBe('Two');
+			done().click();
+			await settle();
+			expect(document.activeElement).toBe(rows(target)[0]!);
+			unstub();
 			box.remove();
 		});
 
@@ -541,7 +607,7 @@ describe('a bibliography', () => {
 			const { target, editor, box, scope, pane } = await openBeside(doc, q);
 			editor.insertCard('section');
 			await settle();
-			line(scope).click();
+			await openList(editor);
 			await settle();
 			const row = scope.querySelector<HTMLElement>('.qm-bib-summary')!;
 			row.focus();

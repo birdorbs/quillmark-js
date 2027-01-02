@@ -65,8 +65,9 @@
 
  A year is typed a digit at a time, and the primitive reads each as a whole year: `1`,
  `19`, `199` on the way to `1999`. A year under four digits is held as an emptied value
- is, so the document never dates itself to year 1 between keystrokes, and leaving on one
- puts the stored date back.
+ is, so the document never dates itself to year 1 between keystrokes. One of one or two digits
+ is a year of this century once the focus is off its segment, and is drawn and written whole;
+ leaving on three puts the stored date back.
 
  A day is kept as typed. The primitive holds a day inside the month: a `3` typed in February
  moves on and the `1` of a `31` lands in the year, April's `31` is a `1`, and a month or a year typed after the day cuts the day to it. So a day past the month is the field's own (`typedDay`),
@@ -75,6 +76,10 @@
  the focus found, then hands the text up for the writer to refuse: its message draws, and the
  digits stand to be mended (`refused`), at full ink over a default. A value another writer
  stores meanwhile drops the typed day and is the one put back.
+
+ A paste fills the whole field from a date in the forms `readDate` takes, and one it cannot read
+ leaves the field as it was. A time pasted with the date is a `datetime`'s to keep and a `date`'s to
+ drop; one in a zone, which the stored value has no place for, a `datetime` does not take.
 
  The field is one Tab stop. The primitive
  makes every segment a stop, so each is drawn through its `child` snippet, which is where
@@ -94,6 +99,7 @@
 		today,
 		type DateValue
 	} from '@internationalized/date';
+	import { readDate, wholeYear } from '../core/date.js';
 	import Icon from './icons/Icon.svelte';
 	import { wording } from './strings.js';
 	import { answerDraft, isRestoring } from './undo.svelte.js';
@@ -264,6 +270,22 @@
 		write(TODAY);
 	}
 
+	/** A pasted date is the whole field's, wherever in it the focus is. A `datetime` pasted no time
+	 *  keeps the one it stands at, and standing at none takes only text that carries its own. */
+	function paste(e: ClipboardEvent): void {
+		e.preventDefault();
+		const text = e.clipboardData?.getData('text/plain') ?? '';
+		const order = segmentEls()
+			.map((el) => el.dataset.segment)
+			.filter((part) => part === 'year' || part === 'month' || part === 'day');
+		const read = readDate(text, order) ?? '';
+		const date = toDateValue(span(read)!);
+		if (!date) return;
+		const { year, month, day } = date;
+		const whole = datetime && !read.includes('T') ? parsed?.set({ year, month, day }) : date;
+		if (whole) write(spell(whole));
+	}
+
 	const DIGIT = /^\d$/;
 	const dayEl = (): HTMLElement | undefined =>
 		segmentEls().find((el) => el.dataset.segment === 'day');
@@ -354,8 +376,9 @@
 				.filter((el) => !el.hasAttribute('data-ghosted'))
 				.map((el) => [el.dataset.segment, el.textContent ?? ''])
 		);
-		const { year, month, day, hour, minute } = typed;
-		if (!month || !day || Number(year ?? 0) < WHOLE_YEAR || (hour && minute)) return undefined;
+		const { month, day, hour, minute } = typed;
+		const year = typed.year ? wholeYear(typed.year) : 0;
+		if (!month || !day || year < WHOLE_YEAR || (hour && minute)) return undefined;
 		return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 	}
 	/** Hand `text` up to be refused, over the value the focus found, its digits left standing. */
@@ -451,6 +474,11 @@
 		[...(wrapEl?.querySelectorAll('[data-segment]') ?? [])].some(
 			(s) => s.getAttribute('data-segment') !== 'literal' && !s.hasAttribute('data-ghosted')
 		);
+	/** `d` in the year its segment draws. */
+	function inWholeYear(d: DateValue): DateValue {
+		const typed = segmentEls().find((el) => el.dataset.segment === 'year')?.textContent;
+		return d.year < 100 && typed ? d.set({ year: wholeYear(typed) }) : d;
+	}
 	/** Every segment empty: the blank, written at once. */
 	function clear(): void {
 		const blank = fallbackDate ? '' : undefined;
@@ -462,7 +490,19 @@
 		stop = undefined;
 		const dated = untimed();
 		if (dated) return refuse(dated);
-		if (typedDay !== undefined) return leaveTyped(typedDay);
+		if (reported && (partial || typedDay !== undefined)) reported = inWholeYear(reported);
+		if (typedDay !== undefined) {
+			weigh();
+			return leaveTyped(typedDay);
+		}
+		if (partial && reported && reported.year >= WHOLE_YEAR) {
+			const next = spell(reported);
+			const same = next === spell(parsed) && !refused;
+			putBack();
+			if (same) return;
+			local = next;
+			return commit(next);
+		}
 		const seated = seat;
 		seat = false;
 		const emptied = held;
@@ -507,7 +547,9 @@
 	): { text: string; ghosted: Rung } {
 		const filled = /\d/.test(part === 'dayPeriod' ? hour : text);
 		if (part === 'literal' || filled) return { text, ghosted: undefined };
-		if (!ghost) return { text, ghosted: 'hint' };
+		const { hour: hh, minute: mm, dayPeriod } = t.strings.dateTimeHint;
+		const hint = { hour: hh, minute: mm, dayPeriod }[part] ?? text;
+		if (!ghost) return { text: hint, ghosted: 'hint' };
 		const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 		const clock = 'hour' in ghost ? ghost : undefined;
 		switch (part) {
@@ -520,15 +562,17 @@
 			case 'hour':
 				return clock
 					? { text: pad(twelve ? ((clock.hour + 11) % 12) + 1 : clock.hour), ghosted: 'default' }
-					: { text, ghosted: 'hint' };
+					: { text: hint, ghosted: 'hint' };
 			case 'minute':
-				return clock ? { text: pad(clock.minute), ghosted: 'default' } : { text, ghosted: 'hint' };
+				return clock
+					? { text: pad(clock.minute), ghosted: 'default' }
+					: { text: hint, ghosted: 'hint' };
 			case 'dayPeriod':
 				return clock
 					? { text: clock.hour < 12 ? 'AM' : 'PM', ghosted: 'default' }
-					: { text, ghosted: 'hint' };
+					: { text: hint, ghosted: 'hint' };
 			default:
-				return { text, ghosted: 'hint' };
+				return { text: hint, ghosted: 'hint' };
 		}
 	}
 </script>
@@ -538,6 +582,7 @@
 	bind:this={wrapEl}
 	onfocusin={enter}
 	onfocusout={leave}
+	onpaste={paste}
 	onkeydowncapture={(e) => {
 		shortcut(e);
 		onDayKey(e);
@@ -554,6 +599,7 @@
 				// leaves. The primitive reports its own value again as a segment loses
 				// focus, which is no edit, and over a seated default or `today` would
 				// write it.
+				if (d && stop !== 'year') d = inWholeYear(d);
 				reported = d;
 				if (d) keepDay(d.day);
 				if (typedDay !== undefined) return weigh();
@@ -603,12 +649,21 @@
 					{@const twelve = segments.some((seg) => seg.part === 'dayPeriod')}
 					{@const first = segments.find((seg) => seg.part !== 'literal')?.part}
 					{@const split = segments.findIndex((seg) => seg.part === 'hour')}
-					{@const dated = split < 0 ? segments : segments.slice(0, split)}
+					<!-- The space before a time is its own, and the comma the locale joins the two with is
+					 not drawn. -->
+					{@const dated = split < 0 ? segments : segments.slice(0, split - 1)}
 					{#snippet segment(seg: (typeof segments)[number])}
 						{@const typed = seg.part === 'day' ? typedDay : undefined}
+						{@const year =
+							seg.part === 'year' && /^0*\d{1,2}$/.test(seg.value) ? seg.value : undefined}
 						{@const shown = typed
 							? { text: stop === 'day' ? typed : typed.padStart(2, '0'), ghosted: undefined }
-							: segmentText(seg.part, seg.value, hour, twelve)}
+							: year
+								? {
+										text: String(stop === 'year' ? Number(year) : wholeYear(year)),
+										ghosted: undefined
+									}
+								: segmentText(seg.part, seg.value, hour, twelve)}
 						<BitsDateField.Segment
 							class="qm-date-segment"
 							part={seg.part}
@@ -643,7 +698,7 @@
 							onclick={toggle}
 						>
 							<Icon name={follows ? 'calendar-check' : 'calendar'} /><span
-								class="qm-date-today-word">{t.strings.dateToday}</span
+								>{t.strings.dateToday}</span
 							>
 						</button>
 					{/if}
@@ -657,7 +712,7 @@
 	/* A primitive renders its own element, which a scoped selector cannot reach:
 	 styled through the wrapper with `:global`. */
 	/* The container is the field's own box: half a phone's line holds a date and the toggle's
-	   glyph, and not its word, which stays its name. */
+	   word, and not its glyph too. The word is what stays, a calendar alone being what opens one. */
 	.qm-date-wrap {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -668,26 +723,29 @@
 		container-type: normal;
 	}
 	@container (max-width: 13rem) {
-		.qm-date-today-word {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
+		.qm-date-today > :global(svg) {
+			display: none;
 		}
 	}
-	:global(.qm-object-bare) .qm-date-today-word {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
+	/* Narrower still, as beside another field in a section on a phone, the word would touch the
+	   year. */
+	@container (max-width: 10.75rem) {
+		.qm-date-today {
+			display: none;
+		}
 	}
-	/* The time wraps whole, never between its hour and its minutes. */
+	:global(.qm-object-bare) .qm-date-today > :global(svg) {
+		display: none;
+	}
+	/* The time wraps whole, never between its hour and its minutes. Wrapped, it starts under the
+	   date, so the gap between the two is the date's. */
 	.qm-date-time {
 		display: inline-flex;
 		align-items: center;
 		margin-inline-start: calc(-1 * var(--_qm-space-half));
+	}
+	.qm-date-wrap :global(.qm-date-segment:has(+ .qm-date-time)) {
+		margin-inline-end: var(--_qm-space-3);
 	}
 	/* The box is `.qm-control-box` (controls.css), carried on the primitive's own
 	   element beside `.qm-focus-ring-within`; the segments inherit its size and ink

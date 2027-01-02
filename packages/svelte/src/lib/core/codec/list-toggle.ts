@@ -25,7 +25,7 @@ import { joinAll } from './touching.js';
 
 /** The textblocks `[from, to]` touches, by position, fences left out. A selection that
  *  ends at the very head of a block has selected nothing in it. */
-function linesIn(doc: PMNode, from: number, to: number): number[] {
+export function linesIn(doc: PMNode, from: number, to: number): number[] {
 	const lines: number[] = [];
 	doc.nodesBetween(from, to, (node, pos) => {
 		if (!node.isTextblock) return true;

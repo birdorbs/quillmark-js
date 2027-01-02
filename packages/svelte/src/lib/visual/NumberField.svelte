@@ -4,7 +4,7 @@
  (`-`, `1.`) is never a document state worth a boundary round-trip, and
  committing it live flashes a coercion diagnostic + `console.error` on every
  intermediate prefix. Where the parent moves on at Enter (`onEnter`), Enter commits at once and
- the move follows a number, never a blank or a refused entry. Escape takes a pending
+ the move never follows a refused entry. Escape takes a pending
  entry back to what the field holds, as it takes a card rename back, and the focus
  stays; with nothing pending the key is not claimed.
 
@@ -18,7 +18,8 @@
 
  The entry grammar is plain decimal: an optional sign and digits, and for a `number`
  a `.` and an exponent, the form `String()` gives a value too small or large for
- digits. Its marks are read first (`plainMarks`), and `1,500` reads two ways and is refused.
+ digits. Its marks are read first (`readNumber`): a currency sign at either end goes, as does a comma
+ that groups thousands.
  Every character lands and the entry is judged when it settles (INVARIANTS §"A number is saved
  as typed or refused").
  `type="text"`, not `type="number"`: a native number input sanitizes an invalid
@@ -30,6 +31,12 @@
  `QuillmarkError` the parent turns into a field diagnostic). `Number()` alone is no gate: it reads `0x1F` and `Infinity` as
  numbers, and `1.000` as a whole one.
 
+ An entry is judged late and forgiven early: while an error stands on the field, the first
+ keystroke that leaves a number in the box takes the error off the page (`Mending`) and writes
+ nothing. The entry commits as it settles, as any other does, and is judged again there. The refusal
+ stands under it until then, so Escape and an undo take the whole entry back to the value held
+ before it.
+
  A proposed value is drawn over the input, the text it holds struck where it stands and the
  proposed one tinted beside it, as a one-line text leaf draws its own. The input holds its own
  text throughout, so the caret moves through the struck text and an edit writes what the field
@@ -38,7 +45,8 @@
 -->
 <script lang="ts">
 	import './controls.css';
-	import { plainMarks } from '../core/number.js';
+	import { readNumber } from '../core/number.js';
+	import { mending } from './leaves.js';
 	import { review } from './review.svelte.js';
 
 	interface Props {
@@ -59,9 +67,9 @@
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
 		onCommit: (v: number | string | undefined) => void;
-		/** Enter settled the entry as a number: a list's row moves on from it. Enter
+		/** Enter settled the entry, as a number or `blank`: a row moves on from it. Enter
 		 *  claimed here commits at once rather than at the browser's own `change`. */
-		onEnter?: () => void;
+		onEnter?: (blank: boolean) => void;
 		/** A proposed value, drawn over the input at rest. */
 		proposed?: { id: string; after: string };
 	}
@@ -79,6 +87,7 @@
 	}: Props = $props();
 
 	const reviewing = review();
+	const errors = mending();
 
 	/** The face stands over the input's own box, wherever the input stands in its parent. */
 	function over(face: HTMLElement) {
@@ -112,14 +121,6 @@
 		else if (value !== committed) unwrittenText = undefined;
 	});
 
-	const whole = $derived(integer ? /^[+-]?\d+$/ : /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/);
-
-	/** The number an entry spells, `NaN` where it spells none or could be read as two. */
-	function read(entry: string): number {
-		const plain = plainMarks(entry);
-		return whole.test(plain) ? Number(plain) : NaN;
-	}
-
 	// Where the reverted text differs from the last settled one, a browser fires `change`
 	// on leaving; that one commits nothing. An entry that settled outside the grammar was
 	// handed up as a string and refused, so taking it back settles the value held before it
@@ -130,21 +131,33 @@
 	let held: number | undefined;
 	// The text Enter last settled, which the browser's `change` on leaving would settle again.
 	let settled: string | undefined;
+	/** The entry reads as a number over an error still to be answered. */
+	let mended = false;
+	function unmend(): void {
+		if (mended) errors?.end();
+		mended = false;
+	}
+	// A value from elsewhere takes the typed text out of the box, and the box can go with it.
+	$effect(() => {
+		void resting;
+		return unmend;
+	});
 	function onKey(e: KeyboardEvent): void {
 		if (e.key === 'Escape') return revert(e);
 		if (e.key !== 'Enter' || !onEnter || e.isComposing) return;
 		const el = e.currentTarget as HTMLInputElement;
 		e.preventDefault();
-		if (el.value !== settled && el.value !== resting) commit(el);
+		if (mended || (el.value !== settled && el.value !== resting)) commit(el);
 		settled = el.value;
-		if (!offered && el.value.trim() !== '') onEnter();
+		if (!offered) onEnter(el.value.trim() === '');
 	}
 	function revert(e: KeyboardEvent): void {
 		if (e.isComposing) return;
 		const el = e.currentTarget as HTMLInputElement;
-		if (el.value === resting && !offered) return;
+		if (el.value === resting && !offered && !mended) return;
 		e.preventDefault();
 		reverted = true;
+		unmend();
 		if (offered) {
 			offered = false;
 			local = el.value = held != null ? String(held) : (fallback ?? '');
@@ -157,6 +170,7 @@
 	// projection having read the default throughout. Onto the element as well, since the
 	// attribute Svelte last wrote may already be the default, and it writes no repeat.
 	function commit(el: HTMLInputElement): void {
+		unmend();
 		if (reverted) {
 			reverted = false;
 			return;
@@ -176,12 +190,18 @@
 			return;
 		}
 		// Finite as well: a digit run past `Number.MAX_VALUE` reads as `Infinity`.
-		const n = read(entry);
+		const n = readNumber(entry, integer);
 		const refused = !Number.isFinite(n);
 		if (refused && !offered) held = value;
 		offered = refused;
 		if (!offered) committed = n;
+		if (n === value) local = resting;
 		onCommit(offered ? raw : n);
+	}
+	function forgive(el: HTMLInputElement): void {
+		if (el.value === resting && !offered) return unmend();
+		if (mended || !Number.isFinite(readNumber(el.value, integer))) return;
+		mended = !!errors?.start(el) || offered;
 	}
 </script>
 
@@ -201,11 +221,16 @@
 		reverted = false;
 		settled = undefined;
 		undone = e instanceof InputEvent && e.inputType === 'historyUndo';
+		forgive(e.currentTarget);
 	}}
 	onkeydown={onKey}
 	onchange={(e) => {
 		const el = e.currentTarget as HTMLInputElement;
 		if (el.value !== settled) commit(el);
+	}}
+	onblur={(e) => {
+		// Typed back to the text the focus found, the entry fires no `change`.
+		if (mended) commit(e.currentTarget);
 	}}
 />
 {#if drawn}

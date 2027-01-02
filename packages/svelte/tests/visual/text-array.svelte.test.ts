@@ -5,7 +5,15 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import { DocumentReader, type Quill, type Document } from '@quillmark/wasm';
 import { core, cut, example, literal } from '../helpers/fixtures.js';
-import { field, mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+import {
+	field,
+	mountEditor,
+	paste,
+	press,
+	rowHandle,
+	settle,
+	unmountAll
+} from '../helpers/surface.svelte.js';
 
 const q = cut(['title', 'errata', 'keywords']);
 
@@ -42,6 +50,29 @@ describe('an array of `text`', () => {
 		expect(rows(target).map((r) => r.textContent)).toEqual(seeded);
 		expect(document.activeElement).toBe(rows(target).at(-1));
 		expect(read(q, doc, 'errata')).toEqual(seeded);
+	});
+
+	it('keeps the row an add opened once the focus leaves, unwritten, and goes back to it', async () => {
+		const doc = example(q);
+		const { target } = mountEditor(q, doc);
+		const was = doc.toMarkdown();
+		add(target);
+		await settle();
+		const row = rows(target).at(-1)!;
+		expect(document.activeElement).toBe(row);
+
+		const elsewhere = field(target, 'Keywords').querySelector<HTMLElement>('.ProseMirror')!;
+		elsewhere.focus();
+		await new Promise((done) => setTimeout(done));
+		await settle();
+		expect(rows(target).at(-1)).toBe(row);
+		expect(doc.toMarkdown()).toBe(was);
+
+		const count = rows(target).length;
+		add(target);
+		await settle();
+		expect(rows(target)).toHaveLength(count);
+		expect(document.activeElement).toBe(row);
 	});
 
 	it('splits a line on Enter short of its end, the caret at the start of the new row', async () => {
@@ -142,6 +173,6 @@ describe('an empty list of lines', () => {
 		expect(literal(doc.getStored('errata'))).toEqual(['Page 3 transposes two figures.']);
 		expect(rows(target)).toEqual([leaf]);
 		expect(standingRows(target)).toHaveLength(0);
-		expect(errata(target).querySelectorAll('.qm-remove')).toHaveLength(1);
+		expect(rowHandle(errata(target), 0)).not.toBeNull();
 	});
 });
