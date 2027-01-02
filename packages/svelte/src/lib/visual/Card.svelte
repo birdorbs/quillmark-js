@@ -167,7 +167,7 @@
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
 	const title = $derived(titleOf(card.sections));
-	/** The bibliography, a button after the sections (`BibliographyField`). */
+	/** The bibliography, a button after the sections where it draws one (`BibliographyField`). */
 	const works = $derived(
 		card.sections.flatMap((s) => s.fields).find((f) => f.control === 'bibliography')
 	);
@@ -740,6 +740,11 @@
 	}
 	.qm-works {
 		max-width: 100%;
+	}
+	/* A bibliography that draws no button takes no room, and neither does what holds it alone. */
+	.qm-works:has(:global(.qm-bibliography.quiet)),
+	:is(.qm-card-meta, .qm-groups):not(:has(.qm-section, .qm-group, :global(.qm-bib-button))) {
+		position: absolute;
 	}
 	/* The open section's line, from its name to its last field's foot. On the group, whose
 	 height its panel gives, so it draws out and back with the fields; a border, which forced

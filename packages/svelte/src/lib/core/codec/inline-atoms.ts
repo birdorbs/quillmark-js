@@ -48,6 +48,8 @@ export interface AtomStrings {
 	 *  placeholder; and its checkbox, its authors named in the sentence. */
 	referenceDetail: string;
 	referenceInSentence: string;
+	/** The button under them, which opens the work cited. */
+	referenceEdit: string;
 	/** Shown under a reference input whose text is no one reference. */
 	referenceRefused: string;
 	/** Shown under a footnote note or an equation the panel cannot edit. */
@@ -62,6 +64,7 @@ export const DEFAULT_ATOM_STRINGS: AtomStrings = {
 	referenceText: 'Reference',
 	referenceDetail: 'Page, such as p. 7',
 	referenceInSentence: 'Authors in the sentence',
+	referenceEdit: 'Edit source',
 	referenceRefused: 'Not a reference. Example: [@smith, p. 7]',
 	atomHeld: "This formatting can't be edited here."
 };
@@ -156,6 +159,7 @@ class AtomView implements NodeView {
 	#node: PMNode;
 	/** Whether the panel has nothing to edit, so it does not open. */
 	#settled = false;
+	#edit: RefDrawing['edit'];
 	/** The press this view has answered, which the editor is not to answer too. */
 	#taken: Event | undefined;
 	readonly #type: AtomType;
@@ -231,6 +235,7 @@ class AtomView implements NodeView {
 				return this.#leave(side);
 			}
 			if (e.key !== 'Enter' && e.key !== 'Escape') return;
+			if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return;
 			e.preventDefault();
 			if (e.key === 'Enter' && e.shiftKey && this.#breakRow()) return;
 			// Nothing stands to go back to in one just made, so Escape keeps what was typed.
@@ -240,7 +245,14 @@ class AtomView implements NodeView {
 		});
 		this.#panel.append(this.#input, this.#held);
 		if (type === 'ref') {
-			this.#controls = new RefControls(() => this.#commit());
+			this.#controls = new RefControls(
+				() => this.#commit(),
+				(key) => {
+					// The caret first, which is where the focus goes back to.
+					if (this.#commit()) this.#leave(1);
+					this.#edit?.(key);
+				}
+			);
 			this.#panel.prepend(this.#controls.dom);
 		}
 		followTaps(this.dom, this.#panel);
@@ -424,7 +436,7 @@ class AtomView implements NodeView {
 			this.#input.placeholder = strings.equationTex;
 			this.#input.setAttribute('aria-label', strings.equationTex);
 		} else if (this.#type === 'ref') {
-			const { drawn, tex, names } = Object.assign(
+			const { drawn, tex, names, edit } = Object.assign(
 				{},
 				...decorations.map((d) => d.spec)
 			) as RefDrawing;
@@ -438,6 +450,7 @@ class AtomView implements NodeView {
 			const props = attrs.props as RefProps;
 			const cites = names === 'work';
 			this.#controls!.sync(cites ? props : undefined, strings);
+			this.#edit = edit;
 			this.#settled = names === 'target' && !props.items[0]!.suffix && !props.form;
 			this.#input.hidden = cites || this.#settled;
 			this.#input.placeholder = strings.referenceText;

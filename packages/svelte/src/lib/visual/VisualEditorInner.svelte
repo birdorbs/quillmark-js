@@ -759,7 +759,9 @@
 			return;
 		}
 		const changes = taken.changes.filter(
-			({ card }) => card === 'document' || cardIndexOf(card) >= 0
+			({ card, name }) =>
+				(card === 'document' || cardIndexOf(card) >= 0) &&
+				!(card === 'document' && name === BIBLIOGRAPHY && bibliographyControl()?.quiet)
 		);
 		const at = changes.find((c) => c.card === where?.card && c.name === where.name) ?? changes[0];
 		if (!at) {
@@ -2325,12 +2327,13 @@
 		const held = hasBibliography(quill) ? model.document.values[BIBLIOGRAPHY] : undefined;
 		return typeof held === 'string' ? held : '';
 	});
+	const bibliographyControl = () => leaves.control(fieldKeyToString({ field: BIBLIOGRAPHY }));
 	const bibliography = $derived(
 		hasBibliography(quill)
 			? {
 					source: bibSource,
-					open: (added: (key: string) => void) =>
-						leaves.control(fieldKeyToString({ field: BIBLIOGRAPHY }))?.open?.(added)
+					open: (added: (key: string) => void) => bibliographyControl()?.open?.(added),
+					edit: (key: string) => bibliographyControl()?.edit?.(key)
 				}
 			: undefined
 	);

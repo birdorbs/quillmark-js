@@ -517,6 +517,19 @@ li.ProseMirror-selectednode::after {
 .ProseMirror :is(.qm-ref-controls, .qm-ref-controls > .qm-input)[hidden] {
 	display: none;
 }
+.ProseMirror .qm-ref-edit {
+	min-height: var(--_qm-tap-min);
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-block-start: var(--_qm-border-width) solid var(--_qm-border);
+	background: none;
+	font: inherit;
+	font-weight: var(--_qm-weight-mid);
+	text-align: start;
+	color: var(--_qm-ink);
+	cursor: pointer;
+}
 .ProseMirror .qm-ref-check {
 	margin: 0;
 	accent-color: var(--_qm-accent);
