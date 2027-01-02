@@ -2144,14 +2144,14 @@ class TableIslandView implements NodeView {
 					this.clearSelection();
 					return true;
 				}
-				// Past the last row it appends one; on an empty trailing row it refuses the row on
+				// Past the last row it appends one, from its first cell as Tab does; on an empty trailing row it refuses the row on
 				// offer, as Tab's decline does and an empty item's Enter leaves a list. Row 1 is
 				// never refused.
 				const props = this.props();
 				const below = r + this.spanAt(r, c).rowspan;
 				if (below < rowCount(props)) this.focusCell(below, c);
 				else if (r > 1 && rowEmpty(props, r) && this.leave(1)) this.write(deleteRow(props, r));
-				else this.write(insertRow(props, below - 1), { r: below, c });
+				else this.write(insertRow(props, below - 1), { r: below, c: 0 });
 				return true;
 			},
 			// Escape climbs a rung a press: the caret's row (the keyboard's only route to a held

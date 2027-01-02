@@ -72,6 +72,7 @@
 - **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
 - **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
 - **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one, starting in its first column. It put an empty row in under the one it was pressed in.
+- **A row that Enter adds to a table in a body starts in its first column**, as one that Tab adds does, where the caret stayed in the column it was in.
 - **Tab in a form's table goes from cell to cell and row to row**, and never to a button between them. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row, as it does in a list of numbers, dates or choices.
 - **A removed row is named by its own words**, `“Logo suite” deleted`, where the notice gave the list's name and a number.
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.

@@ -641,6 +641,16 @@ describe('the table NodeView', () => {
 		field.destroy();
 	});
 
+	it('Enter in the last row appends one and starts it in its first cell', () => {
+		const { field } = tableLeaf(LETTERED);
+		const last = cellViews(field)[5];
+		last.focus();
+		press(last, 'Enter');
+		expect(leafProps(field).rows).toHaveLength(3);
+		expect((field as FieldController & LeafViews).focusedView()).toBe(cellViews(field)[6]);
+		field.destroy();
+	});
+
 	it('Enter on an empty trailing row refuses it, and the caret lands past the table', () => {
 		const { field } = tableLeaf(
 			normalizeTable({ ...LETTERED, rows: [...LETTERED.rows, [emptyCell(), emptyCell()]] })
