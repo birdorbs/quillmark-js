@@ -12,7 +12,7 @@
  `apply` (field.ts), a by-value leaf's hands the re-encoded value to its parent
  (`ProseValue`). This component never touches the content. The keymap mirror
  (Mod-b/i/u, Mod-Shift-x, Mod-e) lives in the codec's keymap (field.ts); this is
- the pointer affordance for all six marks. Four of them, a menu of the line's style and
+ the pointer affordance for all six marks. Five of them, a menu of the line's style and
  a button for the rest are the bar; the rest is a second row that button shows, on the
  side away from the selection, so the first row stays under the pointer. Mod-K is this surface's own key, the
  prompt it raises being this surface's: a document `keydown` the leaf's keymap left
@@ -160,15 +160,15 @@
 			label: t.strings.formatUnderline,
 			keys: FIELD_KEYS.underline
 		},
-		{ name: 'link', icon: 'link', label: t.strings.formatLink, keys: FIELD_KEYS.link }
-	]);
-	const MORE_MARKS: Mark[] = $derived([
 		{
 			name: 'strike',
 			icon: 'strikethrough',
 			label: t.strings.formatStrikethrough,
 			keys: FIELD_KEYS.strike
 		},
+		{ name: 'link', icon: 'link', label: t.strings.formatLink, keys: FIELD_KEYS.link }
+	]);
+	const MORE_MARKS: Mark[] = $derived([
 		{ name: 'code', icon: 'code', label: t.strings.formatCode, keys: FIELD_KEYS.code }
 	]);
 
@@ -937,6 +937,16 @@
 	}
 	.qm-format-row > :global(*) {
 		flex-shrink: 0;
+	}
+	/* The first row fits a phone, its `⋯` in view: what shrinks is width, and never a press's height. */
+	.qm-format-buttons > .qm-format-row:first-child > :is(.qm-mark-btn, .qm-format-select) {
+		flex-shrink: 1;
+	}
+	.qm-format-buttons > .qm-format-row:first-child > .qm-mark-btn {
+		min-width: min(var(--_qm-tap-min), 2.25rem);
+	}
+	.qm-format-buttons > .qm-format-row:first-child > .qm-format-select {
+		min-width: 6.5rem;
 	}
 	/* Chrome, type, target floor, hover fill and disabled recede come from
 	 `.qm-icon-btn` (controls.css). The ink is stated because the family deliberately

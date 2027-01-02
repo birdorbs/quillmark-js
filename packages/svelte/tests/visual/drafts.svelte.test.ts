@@ -51,6 +51,14 @@ schema:
           type: object
           properties:
             count: { type: integer }
+      lines:
+        type: array
+        ui: { layout: table }
+        items:
+          type: object
+          properties:
+            item: { type: text }
+            count: { type: integer }
       plain:
         type: array
         items: { type: integer }
@@ -213,6 +221,16 @@ describe('a container holding a value its writer refuses', () => {
 		}
 		expect(sums.querySelectorAll('.qm-array-table-row')).toHaveLength(3);
 		expect(stored(doc, 'sums')).toEqual([{ count: 7 }, { count: 8 }]);
+	});
+
+	it('starts a row that Enter adds in its first cell', async () => {
+		const { target } = open('lines: [{ item: a, count: 1 }]');
+		const lines = field(target, 'Lines');
+		press(count(lines), 'Enter');
+		await settle();
+		const added = lines.querySelectorAll('.qm-array-table-row')[1];
+		expect(added.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement).not.toBe(count(lines, 1));
 	});
 
 	it('says what is wrong with a table’s cell under its row, by its column', async () => {

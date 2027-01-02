@@ -381,8 +381,9 @@
  the container's, not JavaScript's: nothing measures, so there is no observer to loop
  and no re-packing to restructure the DOM under a prose leaf.
 
- It steps 1 → 2 → 4, skipping 3, so a pair at two tracks is still a pair at four. Two tracks start at the width of a
- phone's column, where half a line still holds a date or a rank: what shares a line is
+ It steps 1 → 2 → 4, skipping 3, so a pair at two tracks is still a pair at four. Two tracks start where
+ each holds a date with its Today, the widest control that shares a line, which a small phone's
+ column is short of: what shares a line is
  only ever a field that is short by its type or that its format calls compact
  (`placeFields`), and a value too long for its half wraps. Four start where each still
  clears a comfortable text field. A subform inside a list or under a choice stands a few
@@ -396,7 +397,7 @@
 	--tail-odd: span 1;
 	--tail-lone: span 1;
 }
-@container (min-width: 20rem) {
+@container (min-width: 22rem) {
 	:where(.qm-tracks) {
 		--cols: 2;
 		--tail-odd: 1 / -1;

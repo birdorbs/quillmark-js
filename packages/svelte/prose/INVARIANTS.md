@@ -36,7 +36,7 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **On an iPhone and an iPad the system's Format menu is the format bar.** iOS raises its own menu over a selection, where ours would stand, and keeps a bar of its own above the keyboard that no page can hide, so a bar of ours meets one or the other. What that menu sets is run as our own mark toggle (`codec/native-format.ts`), and `/` and the typed shorthands reach the rest. Rejected: a bar docked above the keyboard, which stacks on the system's; and turning the bar off on every touch screen, since not every system has such a menu.
 
-**The format bar's first row is what most lines need.** It is the line's style, bold, italic, underline and a link, and fits a phone's width; the rest is one press away behind `⋯`, which takes the pressed tint while the selection carries something only the second row shows, so nothing set is hidden. The style menu's value is the line's style, and it is absent where a line takes none, as in a table's cell.
+**The format bar's first row is what most lines need.** It is the line's style, bold, italic, underline, strikethrough and a link, and fits a phone's width; the rest is one press away behind `⋯`, which takes the pressed tint while the selection carries something only the second row shows, so nothing set is hidden. The style menu's value is the line's style, and it is absent where a line takes none, as in a table's cell.
 
 **The empty line's hint is a door, and its words are all of it.** A press on them opens the `/` menu with nothing written, so shutting it leaves the line empty. The words stand off the caret and the rest of the line stays the text's, since iOS raises Paste on a tap at the caret. A touch screen is told to press and not to type, `/` being on its keyboard's second page. The button stands after the line and not in it, where the browser would have a caret to place around it.
 
@@ -54,7 +54,7 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A pane scrolls down and never sideways.** The page is as wide as its pane, so nothing stands off to the side to be reached, and what is wider than the column, as a table is, scrolls in a box of its own that ends inside the pane. The pane takes no sideways bounce either, `overscroll-behavior` being `none` on that axis, while a scroll past its top or bottom goes on to the page around it, and hides what passes its edge, so a construct that can grow wide brings its own scroller. Rejected: `overflow: auto` on both axes, under which a focus ring's reach or a table's padding let a finger drag the whole form off its labels and leave it there.
 
-**A field is narrow only where another shares its row.** One with no neighbour takes the row whatever its type, in a card and in a record alike. Rejected: a width per type, which left an empty half that read as a missing field and drew two pickers in a column at two widths.
+**A field is narrow only where another shares its row.** One with no neighbour takes the row whatever its type, in a card and in a record alike, and none shares one too narrow to draw its control whole, a date with its Today being the widest. Rejected: a width per type, which left an empty half that read as a missing field and drew two pickers in a column at two widths.
 
 ## The boundary
 

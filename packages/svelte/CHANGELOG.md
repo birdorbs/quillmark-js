@@ -57,7 +57,7 @@
 - **Tables and lists draw no handles at rest**, on a phone too. The dots come up beside the row, and over the column, that the pointer or the caret is in.
 - **Enter on a blank line of a list adds no other**, in the middle of the list as at its end.
 - **A press on a choice's selected option unselects it**, back to the default or to none, and the list has no Reset or Clear row. A selected option the host's policy refuses is no longer greyed, so it can be unselected.
-- **The format bar is shorter.** It holds the style menu, Bold, Italic, Underline and Link. Strikethrough, Code, the two lists and the font are in a second row that its **⋯** button shows, and the button is tinted while the selection carries one of them.
+- **The format bar is shorter.** It holds the style menu, Bold, Italic, Underline, Strikethrough and Link. Code, the two lists and the font are in a second row that its **⋯** button shows, and the button is tinted while the selection carries one of them.
 - **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
 - **The bibliography is opened from the text**, by the `@` menu and by a citation, where its list stood among the fields. While a source has a problem, or a change to the list is proposed, a **References** button stands after the sections' pills, drawn as a reference is in the text. The list takes a paste or a dropped `.bib` file. It opens in a dialog, or beside the text where the host passes `beside`. Escape or **Done** shuts it, as a press outside does the dialog, and the caret goes back to where it was.
@@ -71,7 +71,8 @@
 - **A checklist opens a line for a new item when "+ Add" is pressed**, where one always stood in its box. The line closes once the item is added, and has a remove button.
 - **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
 - **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
-- **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one. It put an empty row in under the one it was pressed in.
+- **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one, starting in its first column. It put an empty row in under the one it was pressed in.
+- **A row that Enter adds to a table in a body starts in its first column**, as one that Tab adds does, where the caret stayed in the column it was in.
 - **Tab in a form's table goes from cell to cell and row to row**, and never to a button between them. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row, as it does in a list of numbers, dates or choices.
 - **A removed row is named by its own words**, `“Logo suite” deleted`, where the notice gave the list's name and a number.
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
@@ -111,7 +112,8 @@
 - **A click on the blank page under a document's text puts the caret at its end**, where the quill has no cards to add.
 - **Words typed into a title the page does not print stay gray.** They turned black and bold, as a printed title is.
 - **A table in a body is as wide as its words.** Its columns no longer shrink to their longest word. Past the text's width the cells wrap, and what still doesn't fit scrolls.
-- **On a phone, Today is a word and not a calendar icon**, and it is left out where a date has no room for it.
+- **On a phone, Today is a word and not a calendar icon.**
+- **Fields share a row only where each has room for a date and its Today.** In a column under 22rem, as on a small phone, every field has its own row.
 - **What is wrong with a table's cell is said under its whole row**, by the name of its column. In the cell it widened the column, which pushed a row's other cells off a phone's screen.
 - **Undo takes back a number a table's cell refused** once the caret is in another cell, where it did nothing.
 - **On a phone, the message of a section the template does not have shows whole.** The section's name covered half its first line.

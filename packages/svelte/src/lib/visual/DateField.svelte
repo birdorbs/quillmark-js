@@ -727,13 +727,6 @@
 			display: none;
 		}
 	}
-	/* Narrower still, as beside another field in a section on a phone, the word would touch the
-	   year. */
-	@container (max-width: 10.75rem) {
-		.qm-date-today {
-			display: none;
-		}
-	}
 	:global(.qm-object-bare) .qm-date-today > :global(svg) {
 		display: none;
 	}
