@@ -3404,13 +3404,11 @@
 		--tail-room: 1 0 var(--_qm-tail);
 		--title-hold: sticky;
 	}
-	/* The page's tone is handed down to a card's title, which rides over what scrolls under
-	 it. `isolation` keeps that order inside the card, so nothing in one stands over a
-	 surface the root floats. */
+	/* A card's title rides over what scrolls under it. `isolation` keeps that order inside the
+	 card, so nothing in one stands over a surface the root floats. */
 	.qm-primary,
 	.qm-card-slot {
 		isolation: isolate;
-		background: inherit;
 	}
 	/* An open panel hangs over the card after its own, and under what the root floats. */
 	:is(.qm-primary, .qm-card-slot):has(:global(.qm-island-panel:not([hidden]))),
@@ -3441,7 +3439,6 @@
 	   answer card is for is told from the open ones round it by more than strength. */
 	.qm-review-card-remove {
 		display: contents;
-		background: inherit;
 	}
 	.qm-review-card-remove.qm-review-on {
 		display: block;
